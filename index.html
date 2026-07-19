@@ -37,6 +37,57 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <style>
+        /* Critical layout — works even if Tailwind CDN fails to load */
+        [v-cloak] { display: none !important; }
+        html, body {
+            margin: 0;
+            min-height: 100vh;
+            background: #080c16;
+            color: #e2e8f0;
+            font-family: 'Outfit', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        #app {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+        @media (min-width: 1024px) {
+            #app { flex-direction: row; }
+        }
+        #app > aside {
+            width: 100%;
+            flex-shrink: 0;
+            background: #0f1424;
+            border-right: 1px solid rgba(30, 41, 59, 0.8);
+            display: flex;
+            flex-direction: column;
+            z-index: 10;
+        }
+        @media (min-width: 1024px) {
+            #app > aside { width: 400px; }
+        }
+        #app > main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            min-width: 0;
+        }
+        .card-shadow {
+            overflow: hidden !important;
+            position: relative;
+            flex-shrink: 0;
+            background: #fff;
+        }
+        .card-template-inner {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
         .cyber-grid {
             background-image: 
                 radial-gradient(rgba(234, 88, 12, 0.08) 1px, transparent 0),
@@ -76,9 +127,16 @@
         <aside class="w-full lg:w-[400px] bg-cyber-panel border-r border-slate-800/80 flex flex-col z-10 shadow-2xl shrink-0">
             <!-- Header branding -->
             <div class="p-4 bg-[#090d19]/90 backdrop-blur-md border-b border-slate-800/80 flex items-center space-x-3">
-                <!-- Real NDUBCC Logo -->
+                <!-- NDUBCC Logo (inline SVG — no external file needed) -->
                 <div class="relative shrink-0">
-                    <img src="logo.png" alt="NDUBCC Logo" class="h-16 w-auto object-contain drop-shadow-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="h-16 w-16 drop-shadow-lg" aria-label="NDUBCC Logo">
+                        <circle cx="32" cy="32" r="30" fill="#1e293b" stroke="#ea580c" stroke-width="2"/>
+                        <rect x="18" y="22" width="28" height="20" rx="3" fill="none" stroke="#f97316" stroke-width="2.5"/>
+                        <rect x="21" y="25" width="22" height="14" rx="2" fill="#0f172a"/>
+                        <text x="32" y="36" font-family="monospace" font-size="10" fill="#f97316" text-anchor="middle" font-weight="bold">&lt;/&gt;</text>
+                        <text x="32" y="18" font-family="Arial,sans-serif" font-size="7" fill="white" text-anchor="middle" font-weight="800">NDUB</text>
+                        <text x="32" y="54" font-family="Arial,sans-serif" font-size="5" fill="#f97316" text-anchor="middle" font-weight="700">CC</text>
+                    </svg>
                     <div class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse shadow-[0_0_6px_rgba(34,197,94,0.7)]"></div>
                 </div>
                 <div class="min-w-0">
@@ -331,79 +389,60 @@
 
                     <!-- WYSIWYG Active Card Rendering Frame -->
                     <div v-if="activeMember" 
-                          :style="{ width: (85 * previewScale) + 'px', height: (54 * previewScale) + 'px' }"
-                          class="relative card-shadow rounded-[3.8mm] overflow-hidden select-none bg-white border border-slate-700 transition-all duration-100 flex-shrink-0"
+                          :style="{ width: (85 * previewScale) + 'px', height: (54 * previewScale) + 'px', overflow: 'hidden' }"
+                          class="relative card-shadow rounded-[3.8mm] select-none bg-white border border-slate-700 transition-all duration-100 flex-shrink-0"
                           @mousemove="onDragMove" @mouseup="onDragEnd" @mouseleave="onDragEnd">
                         
                         <!-- Background image rendering / fallback grid rendering -->
-                        <div class="absolute inset-0 z-0 pointer-events-none">
-                            <img v-if="settings.backgroundImage" :src="settings.backgroundImage" class="w-full h-full object-cover">
-                            <!-- Fallback vector template — scales with zoom via transform -->
-                            <div v-else class="w-full h-full bg-white relative overflow-hidden">
-                                <!-- Inner content designed at 850×540 base, scaled to card size -->
-                                <div :style="{
-                                    position: 'absolute', top: 0, left: 0,
-                                    width: '850px', height: '540px',
-                                    transformOrigin: 'top left',
-                                    transform: `scale(${previewScale * 0.1})`
-                                }">
-                                    <!-- ─── Bottom Orange Bar ─── -->
-                                    <div style="position:absolute;bottom:0;left:0;right:0;height:70px;background:#ea580c;display:flex;align-items:center;justify-content:center;">
-                                        <span style="color:white;font-size:23px;font-weight:800;letter-spacing:0.03em;font-family:'Outfit',sans-serif;">Be The Crowd Make NDUB Proud</span>
-                                    </div>
+                        <div class="absolute inset-0 z-0 pointer-events-none" style="position:absolute;inset:0;overflow:hidden;">
+                            <img v-if="settings.backgroundImage" :src="settings.backgroundImage" class="w-full h-full object-cover" style="width:100%;height:100%;object-fit:cover;">
+                            <!-- Fallback vector template — percentage-based, scales with card -->
+                            <div v-else class="card-template-inner" :style="{ fontSize: previewScale + 'px' }">
+                                <!-- Bottom Orange Bar -->
+                                <div style="position:absolute;bottom:0;left:0;right:0;height:13%;background:#ea580c;display:flex;align-items:center;justify-content:center;">
+                                    <span style="color:white;font-size:2.56em;font-weight:800;letter-spacing:0.03em;font-family:'Outfit',sans-serif;white-space:nowrap;">Be The Crowd Make NDUB Proud</span>
+                                </div>
 
-                                    <!-- ─── NDUBCC Logo (top-left) ─── -->
-                                    <div style="position:absolute;top:14px;left:18px;width:152px;height:188px;">
-                                        <svg viewBox="0 0 152 188" xmlns="http://www.w3.org/2000/svg" width="152" height="188">
-                                            <!-- Outer glow ring -->
-                                            <circle cx="76" cy="82" r="74" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="3"/>
-                                            <!-- Dark navy fill -->
-                                            <circle cx="76" cy="82" r="62" fill="#1e293b"/>
-                                            <!-- Monitor outer frame -->
-                                            <rect x="38" y="48" width="76" height="56" rx="6" fill="none" stroke="#f97316" stroke-width="5"/>
-                                            <!-- Monitor screen -->
-                                            <rect x="43" y="53" width="66" height="46" rx="4" fill="#0f172a"/>
-                                            <!-- Code brackets on screen -->
-                                            <text x="76" y="83" font-family="monospace" font-size="24" fill="#f97316" text-anchor="middle" font-weight="bold">&lt;/&gt;</text>
-                                            <!-- Monitor stand neck -->
-                                            <rect x="70" y="104" width="12" height="9" fill="#94a3b8"/>
-                                            <!-- Monitor stand base -->
-                                            <rect x="56" y="112" width="40" height="6" rx="3" fill="#94a3b8"/>
-                                            <!-- NDUB text arc at top of circle -->
-                                            <text x="76" y="40" font-family="Arial,sans-serif" font-size="14" fill="white" text-anchor="middle" font-weight="800" letter-spacing="3">NDUB</text>
-                                            <!-- Bottom orange ribbon banner -->
-                                            <path d="M 14 128 Q 76 154 138 128 L 138 150 Q 76 178 14 150 Z" fill="#f97316"/>
-                                            <text x="76" y="143" font-family="Arial,sans-serif" font-size="9.5" fill="white" text-anchor="middle" font-weight="700" letter-spacing="1">NOTRE DAME UNIVERSITY</text>
-                                            <text x="76" y="157" font-family="Arial,sans-serif" font-size="8.5" fill="white" text-anchor="middle" font-weight="700" letter-spacing="1">BANGLADESH</text>
-                                            <!-- CC label below -->
-                                            <text x="76" y="180" font-family="Arial,sans-serif" font-size="11" fill="#f97316" text-anchor="middle" font-weight="900" letter-spacing="2">COMPUTER CLUB</text>
-                                        </svg>
-                                    </div>
+                                <!-- NDUBCC Logo (top-left) -->
+                                <div style="position:absolute;top:2.6%;left:2.1%;width:17.9%;height:34.8%;">
+                                    <svg viewBox="0 0 152 188" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+                                        <circle cx="76" cy="82" r="74" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="3"/>
+                                        <circle cx="76" cy="82" r="62" fill="#1e293b"/>
+                                        <rect x="38" y="48" width="76" height="56" rx="6" fill="none" stroke="#f97316" stroke-width="5"/>
+                                        <rect x="43" y="53" width="66" height="46" rx="4" fill="#0f172a"/>
+                                        <text x="76" y="83" font-family="monospace" font-size="24" fill="#f97316" text-anchor="middle" font-weight="bold">&lt;/&gt;</text>
+                                        <rect x="70" y="104" width="12" height="9" fill="#94a3b8"/>
+                                        <rect x="56" y="112" width="40" height="6" rx="3" fill="#94a3b8"/>
+                                        <text x="76" y="40" font-family="Arial,sans-serif" font-size="14" fill="white" text-anchor="middle" font-weight="800" letter-spacing="3">NDUB</text>
+                                        <path d="M 14 128 Q 76 154 138 128 L 138 150 Q 76 178 14 150 Z" fill="#f97316"/>
+                                        <text x="76" y="143" font-family="Arial,sans-serif" font-size="9.5" fill="white" text-anchor="middle" font-weight="700" letter-spacing="1">NOTRE DAME UNIVERSITY</text>
+                                        <text x="76" y="157" font-family="Arial,sans-serif" font-size="8.5" fill="white" text-anchor="middle" font-weight="700" letter-spacing="1">BANGLADESH</text>
+                                        <text x="76" y="180" font-family="Arial,sans-serif" font-size="11" fill="#f97316" text-anchor="middle" font-weight="900" letter-spacing="2">COMPUTER CLUB</text>
+                                    </svg>
+                                </div>
 
-                                    <!-- ─── Header Title (right of logo) ─── -->
-                                    <div style="position:absolute;left:182px;top:22px;right:12px;text-align:center;color:#ea580c;font-family:'Outfit',sans-serif;line-height:1.2;">
-                                        <div style="font-size:36px;font-weight:800;">Notre Dame University Bangladesh</div>
-                                        <div style="font-size:31px;font-weight:700;margin-top:4px;">Computer Club (NDUBCC)</div>
-                                    </div>
+                                <!-- Header Title (right of logo) -->
+                                <div style="position:absolute;left:21.4%;top:4.1%;right:1.4%;text-align:center;color:#ea580c;font-family:'Outfit',sans-serif;line-height:1.2;">
+                                    <div style="font-size:4em;font-weight:800;">Notre Dame University Bangladesh</div>
+                                    <div style="font-size:3.44em;font-weight:700;margin-top:0.12em;">Computer Club (NDUBCC)</div>
+                                </div>
 
-                                    <!-- ─── Membership Id Card Pill Badge ─── -->
-                                    <div style="position:absolute;left:50%;top:200px;transform:translateX(-50%);background:#475569;color:white;border-radius:22px;padding:7px 32px;font-size:18px;font-weight:600;white-space:nowrap;font-family:'Outfit',sans-serif;">
-                                        Membership Id Card
-                                    </div>
+                                <!-- Membership Id Card Pill Badge -->
+                                <div style="position:absolute;left:50%;top:37%;transform:translateX(-50%);background:#475569;color:white;border-radius:999px;padding:0.35em 1.8em;font-size:2em;font-weight:600;white-space:nowrap;font-family:'Outfit',sans-serif;">
+                                    Membership Id Card
+                                </div>
 
-                                    <!-- ─── Moderator Signature (right side) ─── -->
-                                    <div style="position:absolute;right:28px;top:308px;text-align:center;width:165px;">
-                                        <!-- SVG handwritten signature approximation -->
-                                        <svg viewBox="0 0 165 55" width="165" height="55" xmlns="http://www.w3.org/2000/svg">
-                                            <path d="M 8 38 C 22 18, 36 42, 50 30 C 64 18, 75 44, 90 28 C 105 14, 118 40, 135 30 C 148 22, 155 34, 158 32"
-                                                  fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                            <path d="M 18 44 C 35 50, 55 46, 70 42"
-                                                  fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
-                                            <path d="M 82 35 C 88 30, 95 45, 100 38"
-                                                  fill="none" stroke="#1e293b" stroke-width="1.5" stroke-linecap="round"/>
-                                        </svg>
-                                        <div style="border-top:2px solid #334155;margin:0 8px;padding-top:5px;font-size:14px;font-weight:700;color:#475569;letter-spacing:0.06em;font-family:'Outfit',sans-serif;">Moderator</div>
-                                    </div>
+                                <!-- Moderator Signature (right side) -->
+                                <div style="position:absolute;right:3.3%;top:57%;text-align:center;width:19.4%;">
+                                    <svg viewBox="0 0 165 55" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M 8 38 C 22 18, 36 42, 50 30 C 64 18, 75 44, 90 28 C 105 14, 118 40, 135 30 C 148 22, 155 34, 158 32"
+                                              fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M 18 44 C 35 50, 55 46, 70 42"
+                                              fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+                                        <path d="M 82 35 C 88 30, 95 45, 100 38"
+                                              fill="none" stroke="#1e293b" stroke-width="1.5" stroke-linecap="round"/>
+                                    </svg>
+                                    <div style="border-top:2px solid #334155;margin:0 5%;padding-top:0.35em;font-size:1.56em;font-weight:700;color:#475569;letter-spacing:0.06em;font-family:'Outfit',sans-serif;">Moderator</div>
                                 </div>
                             </div>
                         </div>
