@@ -730,7 +730,7 @@
                     // Design Calibration Settings (Landscape Orientation)
                     settings: {
                         version: 5,
-                        backgroundImage: null,
+                        backgroundImage: 'MID.png',
                         fields: {
                             photo:   { name: 'Profile Photo',      x: 7.352, y: 24.714, w: 14.336, h: 17.995, enabled: true },
                             name:    { name: 'Member Name',        x: 26.0,  y: 28.5,   fontSize: 5.5, color: '#000000', bold: true, uppercase: false, enabled: true },
@@ -1011,7 +1011,7 @@
                     }
                 },
                 resetTemplateImage() {
-                    this.settings.backgroundImage = null;
+                    this.settings.backgroundImage = 'MID.png';
                 },
 
                 // File Upload handler for member photos
@@ -1517,6 +1517,9 @@
                     if (saved) {
                         try {
                             this.settings = JSON.parse(saved);
+                            if (!this.settings.backgroundImage) {
+                                this.settings.backgroundImage = 'MID.png';
+                            }
                         } catch (e) {
                             console.error("Failed to parse settings", e);
                         }
