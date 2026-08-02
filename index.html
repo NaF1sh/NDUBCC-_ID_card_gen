@@ -1096,7 +1096,17 @@
                     }
                 },
                 saveMember() {
+                    // — Input Validation —
+                    if (!this.formMember.name || !this.formMember.name.trim()) {
+                        alert('Member name is required.'); return;
+                    }
+                    if (!this.formMember.ndub_id || !this.formMember.ndub_id.trim()) {
+                        alert('NDUB University ID is required.'); return;
+                    }
                     const generatedId = this.generateClubID(this.formMember);
+                    if (!generatedId) {
+                        alert('Could not generate Club ID. Please ensure all required fields (Program, Section, Batch, Year, NDUB ID) are filled.'); return;
+                    }
                     this.formMember.club_id = generatedId;
 
                     if (this.modalMode === 'add') {
@@ -1119,6 +1129,7 @@
                     this.showMemberModal = false;
                     this.activeMember = this.members.find(m => m.club_id === generatedId) || this.members[0];
                 },
+
 
                 // Canvas Renderer for High-Resolution exports (300 DPI)
                 async renderCardCanvas(member) {
@@ -1597,6 +1608,7 @@
                     a.click();
                 },
                 importBackup() {
+                    if (!confirm('⚠️ This will replace ALL existing member records with the backup. Continue?')) return;
                     const input = document.createElement('input');
                     input.type = 'file';
                     input.accept = 'application/json';
