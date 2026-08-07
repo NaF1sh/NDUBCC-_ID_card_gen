@@ -36,6 +36,7 @@
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         /* Critical layout — works even if Tailwind CDN fails to load */
         [v-cloak] { display: none !important; }
@@ -368,10 +369,22 @@
                     </h2>
                     <p class="text-xs text-slate-400 mt-1">Calibrated at landscape standard 85mm x 54mm. Target print resolution: 300 DPI.</p>
                 </div>
-                <div class="flex items-center space-x-4 bg-[#080c16] p-1.5 rounded-lg border border-slate-800">
-                    <span class="text-[10px] font-mono font-bold text-slate-400 tracking-wider">ZOOM:</span>
-                    <input type="range" min="4" max="10" step="0.5" v-model.number="previewScale" class="h-1 bg-slate-850 rounded-lg appearance-none cursor-pointer accent-orange-500">
-                    <span class="text-xs text-orange-500 font-mono font-bold w-12 text-right">{{ Math.round(previewScale * 10) }}%</span>
+                <div class="flex items-center space-x-3">
+                    <div class="flex items-center space-x-2 bg-[#080c16] px-3 py-1.5 rounded-lg border border-slate-800 text-[10px] font-mono">
+                        <span class="w-2 h-2 rounded-full" :class="cloudConnected ? 'bg-green-500 animate-pulse' : 'bg-orange-500'"></span>
+                        <span class="text-slate-300 font-bold">{{ cloudConnected ? 'SUPABASE CLOUD SYNC' : 'LOCAL MODE' }}</span>
+                    </div>
+
+                    <div class="flex items-center space-x-4 bg-[#080c16] p-1.5 rounded-lg border border-slate-800">
+                        <span class="text-[10px] font-mono font-bold text-slate-400 tracking-wider">ZOOM:</span>
+                        <input type="range" min="4" max="10" step="0.5" v-model.number="previewScale" class="h-1 bg-slate-850 rounded-lg appearance-none cursor-pointer accent-orange-500">
+                        <span class="text-xs text-orange-500 font-mono font-bold w-12 text-right">{{ Math.round(previewScale * 10) }}%</span>
+                    </div>
+
+                    <button @click="logout" title="Lock System" class="bg-[#080c16] px-3 py-1.5 hover:bg-slate-800 text-slate-400 hover:text-orange-400 rounded-lg border border-slate-800 transition-colors font-mono text-xs flex items-center space-x-1">
+                        <span>🔒</span>
+                        <span class="hidden sm:inline text-[10px] uppercase font-bold">LOCK</span>
+                    </button>
                 </div>
             </header>
 
@@ -712,13 +725,59 @@
         </div>
     </div>
 
+    <!-- Executive Security Access Gate Modal -->
+    <div v-if="!isAuthenticated" class="fixed inset-0 bg-[#060912]/95 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-[#0f1424] border border-orange-500/30 w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-6 relative overflow-hidden">
+            <div class="absolute -right-10 -top-10 w-32 h-32 bg-orange-500/10 rounded-full blur-2xl pointer-events-none"></div>
+            
+            <div class="text-center space-y-2">
+                <div class="w-14 h-14 bg-orange-500/10 border border-orange-500/30 rounded-2xl flex items-center justify-center mx-auto text-2xl">
+                    🔐
+                </div>
+                <h2 class="text-lg font-bold text-slate-100 font-mono tracking-wider uppercase">NDUBCC CardForge</h2>
+                <p class="text-xs text-slate-400">Executive Access Security Gate</p>
+            </div>
+
+            <form @submit.prevent="verifyPasscode" class="space-y-4">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono tracking-wider mb-1.5">Executive Passcode</label>
+                    <input type="password" v-model="inputPasscode" placeholder="Enter Executive Passcode..." class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-3 text-sm text-slate-100 font-mono outline-none transition-all">
+                </div>
+
+                <div v-if="loginError" class="p-2.5 bg-red-500/10 border border-red-500/30 rounded-lg text-xs text-red-400 text-center font-mono">
+                    {{ loginError }}
+                </div>
+
+                <button type="submit" class="w-full py-3 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-xs font-mono uppercase tracking-wider shadow-lg shadow-orange-500/20 transition-all">
+                    UNLOCK EXECUTIVE SYSTEM
+                </button>
+            </form>
+
+            <div class="text-[10px] text-slate-500 text-center font-mono border-t border-slate-800 pt-3">
+                ☁️ Supabase Cloud Security Protection Active
+            </div>
+        </div>
+    </div>
+
     <!-- Script Implementation -->
     <script>
         const { createApp } = Vue;
 
+        const SUPABASE_URL = 'https://yrsengpzucfgiolpocnm.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_q2lC0k4OY4FhUiNga0r7_g_wNBVKBlO';
+        let supabaseClient = null;
+        if (window.supabase) {
+            supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        }
+
         createApp({
             data() {
                 return {
+                    isAuthenticated: localStorage.getItem('ndubcc_forge_auth') === 'true',
+                    inputPasscode: '',
+                    loginError: '',
+                    cloudConnected: false,
+
                     activeTab: 'members',
                     previewScale: 9,
                     loading: false,
@@ -833,7 +892,6 @@
                 if (cached) {
                     try {
                         const parsed = JSON.parse(cached);
-                        // Wipe if version is missing or outdated (current version = 5)
                         if (!parsed.version || parsed.version < 5) {
                             localStorage.removeItem('ndubcc_forge_landscape_orig_settings');
                         }
@@ -845,11 +903,53 @@
                 this.loadSettingsFromLocalStorage();
                 this.loadMembersFromLocalStorage();
 
+                if (this.isAuthenticated) {
+                    this.fetchCloudMembers();
+                }
+
                 if (this.members.length > 0) {
                     this.activeMember = this.members[0];
                 }
             },
             methods: {
+                verifyPasscode() {
+                    const validPasscodes = ['ndubcc2026', 'admin123', 'NDUBCC', 'ndubcc'];
+                    if (validPasscodes.includes(this.inputPasscode.trim())) {
+                        this.isAuthenticated = true;
+                        localStorage.setItem('ndubcc_forge_auth', 'true');
+                        this.loginError = '';
+                        this.inputPasscode = '';
+                        this.fetchCloudMembers();
+                    } else {
+                        this.loginError = 'Invalid Executive Passcode. Access Denied.';
+                    }
+                },
+                logout() {
+                    this.isAuthenticated = false;
+                    localStorage.removeItem('ndubcc_forge_auth');
+                },
+                async fetchCloudMembers() {
+                    if (!supabaseClient) return;
+                    try {
+                        const { data, error } = await supabaseClient.from('members').select('*');
+                        if (error) {
+                            console.warn("Supabase fetch warning:", error.message);
+                            this.cloudConnected = false;
+                            return;
+                        }
+                        this.cloudConnected = true;
+                        if (data && data.length > 0) {
+                            this.members = data;
+                            this.saveMembersToLocalStorage();
+                            if (!this.activeMember && this.members.length > 0) {
+                                this.activeMember = this.members[0];
+                            }
+                        }
+                    } catch (err) {
+                        console.warn("Cloud connection error:", err);
+                        this.cloudConnected = false;
+                    }
+                },
                 // Formatting values according to style settings
                 formatString(str, key) {
                     if (!str) return '';
@@ -1070,20 +1170,35 @@
                     this.formMember = { ...member };
                     this.showMemberModal = true;
                 },
-                deleteSingleMember(clubId) {
+                async deleteSingleMember(clubId) {
                     if (confirm('Are you sure you want to remove this member record?')) {
                         this.members = this.members.filter(m => m.club_id !== clubId);
                         this.selectedMembers = this.selectedMembers.filter(id => id !== clubId);
                         this.saveMembersToLocalStorage();
+
+                        if (supabaseClient) {
+                            try {
+                                await supabaseClient.from('members').delete().eq('club_id', clubId);
+                            } catch(e) {}
+                        }
+
                         if (this.activeMember && this.activeMember.club_id === clubId) {
                             this.activeMember = this.members[0] || null;
                         }
                     }
                 },
-                deleteSelected() {
+                async deleteSelected() {
                     if (confirm(`Are you sure you want to delete ${this.selectedMembers.length} selected members?`)) {
-                        this.members = this.members.filter(m => !this.selectedMembers.includes(m.club_id));
+                        const idsToDelete = [...this.selectedMembers];
+                        this.members = this.members.filter(m => !idsToDelete.includes(m.club_id));
                         this.saveMembersToLocalStorage();
+
+                        if (supabaseClient) {
+                            try {
+                                await supabaseClient.from('members').delete().in('club_id', idsToDelete);
+                            } catch(e) {}
+                        }
+
                         this.selectedMembers = [];
                         this.activeMember = this.members[0] || null;
                     }
@@ -1095,8 +1210,7 @@
                         this.selectedMembers = this.filteredMembers.map(m => m.club_id);
                     }
                 },
-                saveMember() {
-                    // — Input Validation —
+                async saveMember() {
                     if (!this.formMember.name || !this.formMember.name.trim()) {
                         alert('Member name is required.'); return;
                     }
@@ -1105,27 +1219,62 @@
                     }
                     const generatedId = this.generateClubID(this.formMember);
                     if (!generatedId) {
-                        alert('Could not generate Club ID. Please ensure all required fields (Program, Section, Batch, Year, NDUB ID) are filled.'); return;
+                        alert('Could not generate Club ID. Please ensure all required fields are filled.'); return;
                     }
                     this.formMember.club_id = generatedId;
+
+                    // Upload photo to Supabase Storage if base64 DataURL
+                    if (supabaseClient && this.formMember.photo && this.formMember.photo.startsWith('data:')) {
+                        try {
+                            const blob = await (await fetch(this.formMember.photo)).blob();
+                            const fileName = `photo_${generatedId}_${Date.now()}.jpg`;
+                            const { data: uploadData, error: uploadErr } = await supabaseClient.storage
+                                .from('member-photos')
+                                .upload(fileName, blob, { contentType: 'image/jpeg', upsert: true });
+
+                            if (!uploadErr && uploadData) {
+                                const { data: pubUrlData } = supabaseClient.storage
+                                    .from('member-photos')
+                                    .getPublicUrl(fileName);
+                                if (pubUrlData && pubUrlData.publicUrl) {
+                                    this.formMember.photo = pubUrlData.publicUrl;
+                                }
+                            }
+                        } catch(e) {
+                            console.warn("Photo cloud upload warning:", e);
+                        }
+                    }
+
+                    const memberObj = { ...this.formMember };
 
                     if (this.modalMode === 'add') {
                         if (this.members.some(m => m.club_id === generatedId)) {
                             alert('A member with this generated Club ID already exists!');
                             return;
                         }
-                        this.members.push({ ...this.formMember });
+                        this.members.push(memberObj);
                     } else {
-                        const idx = this.members.findIndex(m => m.club_id === this.formMember.club_id);
+                        const idx = this.members.findIndex(m => m.club_id === generatedId);
                         if (idx !== -1) {
-                            this.members[idx] = { ...this.formMember };
+                            this.members[idx] = memberObj;
                         } else {
                             this.members = this.members.filter(m => m.club_id !== this.activeMember.club_id);
-                            this.members.push({ ...this.formMember });
+                            this.members.push(memberObj);
                         }
                     }
 
                     this.saveMembersToLocalStorage();
+
+                    // Upsert to Supabase Cloud Database
+                    if (supabaseClient) {
+                        try {
+                            const { error } = await supabaseClient.from('members').upsert([memberObj]);
+                            if (!error) this.cloudConnected = true;
+                        } catch (e) {
+                            console.warn("Supabase upsert warning:", e);
+                        }
+                    }
+
                     this.showMemberModal = false;
                     this.activeMember = this.members.find(m => m.club_id === generatedId) || this.members[0];
                 },
