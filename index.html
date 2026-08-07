@@ -1501,26 +1501,38 @@
                         return;
                     }
                     const headers = ['Club ID', 'NDUB ID', 'Name', 'Program', 'Batch', 'Section', 'Designation', 'Email', 'Phone', 'Joining Year'];
+                    
+                    const sanitize = (val) => {
+                        let str = (val || '').toString().replace(/"/g, '""');
+                        if (/^[=+\-@]/.test(str)) {
+                            str = "'" + str;
+                        }
+                        return `"${str}"`;
+                    };
+
                     const rows = this.filteredMembers.map(m => [
-                        `"${(m.club_id || '').replace(/"/g, '""')}"`,
-                        `"${(m.ndub_id || '').replace(/"/g, '""')}"`,
-                        `"${(m.name || '').replace(/"/g, '""')}"`,
-                        `"${(m.program || '').replace(/"/g, '""')}"`,
-                        `"${(m.batch_number || '').toString().replace(/"/g, '""')}"`,
-                        `"${(m.section || '').replace(/"/g, '""')}"`,
-                        `"${(m.designation || '').replace(/"/g, '""')}"`,
-                        `"${(m.email || '').replace(/"/g, '""')}"`,
-                        `"${(m.phone_number || '').replace(/"/g, '""')}"`,
-                        `"${(m.joining_year || '').toString().replace(/"/g, '""')}"`
+                        sanitize(m.club_id),
+                        sanitize(m.ndub_id),
+                        sanitize(m.name),
+                        sanitize(m.program),
+                        sanitize(m.batch_number),
+                        sanitize(m.section),
+                        sanitize(m.designation),
+                        sanitize(m.email),
+                        sanitize(m.phone_number),
+                        sanitize(m.joining_year)
                     ]);
-                    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-                    const encodedUri = encodeURI(csvContent);
+                    
+                    const csvData = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
+                    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
                     const link = document.createElement("a");
-                    link.setAttribute("href", encodedUri);
+                    const url = URL.createObjectURL(blob);
+                    link.setAttribute("href", url);
                     link.setAttribute("download", `NDUBCC_Database_Export_${Date.now()}.csv`);
                     document.body.appendChild(link);
                     link.click();
                     document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
                     this.showToast(`Exported ${this.filteredMembers.length} records to CSV`, 'success');
                 },
                 // Formatting values according to style settings
@@ -1687,18 +1699,49 @@
                     this.settings.backgroundImage = 'MID.png';
                 },
 
-                // File Upload handler for member photos
+                // File Upload handler for member photos with downscaling & memory safety
                 onPhotoSelected(e) {
                     const file = e.target.files[0];
-                    if (file) {
-                        const reader = new FileReader();
-                        reader.onload = (event) => {
+                    if (!file) return;
+                    if (file.size > 10 * 1024 * 1024) {
+                        alert('File size is too large! Please choose an image smaller than 10MB.');
+                        return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const img = new Image();
+                        img.onload = () => {
+                            const maxDim = 1200;
+                            if (img.width > maxDim || img.height > maxDim) {
+                                const canvas = document.createElement('canvas');
+                                let w = img.width;
+                                let h = img.height;
+                                if (w > h) {
+                                    h = Math.round((h * maxDim) / w);
+                                    w = maxDim;
+                                } else {
+                                    w = Math.round((w * maxDim) / h);
+                                    h = maxDim;
+                                }
+                                canvas.width = w;
+                                canvas.height = h;
+                                const ctx = canvas.getContext('2d');
+                                ctx.drawImage(img, 0, 0, w, h);
+                                this.rawPhoto = canvas.toDataURL('image/jpeg', 0.85);
+                            } else {
+                                this.rawPhoto = event.target.result;
+                            }
+                            this.cropZoom = 1.0;
+                            this.cropPos = { x: 0, y: 0 };
+                        };
+                        img.onerror = () => {
                             this.rawPhoto = event.target.result;
                             this.cropZoom = 1.0;
                             this.cropPos = { x: 0, y: 0 };
                         };
-                        reader.readAsDataURL(file);
-                    }
+                        img.src = event.target.result;
+                    };
+                    reader.readAsDataURL(file);
                 },
 
                 // Auto-generate Club ID based on inputs
@@ -1707,7 +1750,8 @@
                         return '';
                     }
                     const yr = member.joining_year.toString().slice(-2);
-                    const ndubSuffix = member.ndub_id.toString().slice(-3);
+                    const ndubClean = member.ndub_id.toString().replace(/\D/g, '');
+                    const ndubSuffix = (ndubClean.length >= 3 ? ndubClean : member.ndub_id.toString()).slice(-3);
                     const progCode = member.program.toUpperCase();
                     
                     const secObj = this.sections.find(s => s.name === member.section) || { code: '01' };
@@ -1745,6 +1789,8 @@
                 },
                 async deleteSingleMember(clubId) {
                     if (confirm('Are you sure you want to remove this member record?')) {
+                        const memberToDelete = this.members.find(m => m.club_id === clubId);
+                        const name = memberToDelete ? memberToDelete.name : clubId;
                         this.members = this.members.filter(m => m.club_id !== clubId);
                         this.selectedMembers = this.selectedMembers.filter(id => id !== clubId);
                         this.saveMembersToLocalStorage();
@@ -1755,13 +1801,22 @@
                             } catch(e) {}
                         }
 
+                        if (this.detailMember && this.detailMember.club_id === clubId) {
+                            this.showDetailModal = false;
+                            this.detailMember = null;
+                        }
+
                         if (this.activeMember && this.activeMember.club_id === clubId) {
                             this.activeMember = this.members[0] || null;
                         }
+
+                        this.showToast(`Deleted member "${name}"`, 'info');
                     }
                 },
                 async deleteSelected() {
-                    if (confirm(`Are you sure you want to delete ${this.selectedMembers.length} selected members?`)) {
+                    const count = this.selectedMembers.length;
+                    if (count === 0) return;
+                    if (confirm(`Are you sure you want to delete ${count} selected member(s)?`)) {
                         const idsToDelete = [...this.selectedMembers];
                         this.members = this.members.filter(m => !idsToDelete.includes(m.club_id));
                         this.saveMembersToLocalStorage();
@@ -1772,8 +1827,14 @@
                             } catch(e) {}
                         }
 
+                        if (this.detailMember && idsToDelete.includes(this.detailMember.club_id)) {
+                            this.showDetailModal = false;
+                            this.detailMember = null;
+                        }
+
                         this.selectedMembers = [];
                         this.activeMember = this.members[0] || null;
+                        this.showToast(`Deleted ${count} selected member records`, 'info');
                     }
                 },
                 toggleSelectAll() {
@@ -1831,7 +1892,10 @@
                         if (idx !== -1) {
                             this.members[idx] = memberObj;
                         } else {
-                            this.members = this.members.filter(m => m.club_id !== this.activeMember.club_id);
+                            const activeId = this.activeMember ? this.activeMember.club_id : null;
+                            if (activeId) {
+                                this.members = this.members.filter(m => m.club_id !== activeId);
+                            }
                             this.members.push(memberObj);
                         }
                     }
@@ -1861,9 +1925,9 @@
                 },
 
 
-                // Canvas Renderer for High-Resolution exports (300 DPI)
+                // Canvas Renderer for High-Resolution exports (300 DPI) with CORS & Error Resilience
                 async renderCardCanvas(member) {
-                    return new Promise((resolve, reject) => {
+                    return new Promise((resolve) => {
                         const canvas = document.createElement('canvas');
                         const w = 1004; // 85mm at 300 DPI
                         const h = 638;  // 54mm at 300 DPI
@@ -1876,6 +1940,7 @@
                             const photoConf = this.settings.fields.photo;
                             if (photoConf.enabled && member.photo) {
                                 const pImg = new Image();
+                                pImg.crossOrigin = 'Anonymous';
                                 pImg.onload = () => {
                                     const pxX = (photoConf.x / 85.0) * w;
                                     const pxY = (photoConf.y / 54.0) * h;
@@ -1889,6 +1954,9 @@
                                     ctx.lineWidth = Math.round(w * 0.007);
                                     ctx.strokeRect(pxX, pxY, pxW, pxH);
 
+                                    drawTextData();
+                                };
+                                pImg.onerror = () => {
                                     drawTextData();
                                 };
                                 pImg.src = member.photo;
@@ -1938,14 +2006,23 @@
                                     ctx.restore();
                                 }
                             });
-                            resolve(canvas.toDataURL('image/png'));
+                            try {
+                                resolve(canvas.toDataURL('image/png'));
+                            } catch(e) {
+                                console.error("Canvas export error:", e);
+                                resolve(canvas.toDataURL());
+                            }
                         };
 
                         // Initialize Background
                         if (this.settings.backgroundImage) {
                             const bg = new Image();
+                            bg.crossOrigin = 'Anonymous';
                             bg.onload = () => {
                                 ctx.drawImage(bg, 0, 0, w, h);
+                                drawTextAndPhoto();
+                            };
+                            bg.onerror = () => {
                                 drawTextAndPhoto();
                             };
                             bg.src = this.settings.backgroundImage;
@@ -2077,7 +2154,12 @@
                         // Add Profile Image
                         const photoConf = this.settings.fields.photo;
                         if (photoConf.enabled && this.activeMember.photo) {
-                            doc.addImage(this.activeMember.photo, 'JPEG', photoConf.x, photoConf.y, photoConf.w, photoConf.h);
+                            try {
+                                const isPng = (this.activeMember.photo.toLowerCase().includes('.png') || this.activeMember.photo.startsWith('data:image/png'));
+                                doc.addImage(this.activeMember.photo, isPng ? 'PNG' : 'JPEG', photoConf.x, photoConf.y, photoConf.w, photoConf.h);
+                            } catch(imgErr) {
+                                console.warn("Direct PDF photo embed fallback:", imgErr);
+                            }
                             doc.setDrawColor(234, 88, 12);
                             doc.setLineWidth(0.4);
                             doc.rect(photoConf.x, photoConf.y, photoConf.w, photoConf.h);
@@ -2267,7 +2349,21 @@
                     }
                 },
                 saveMembersToLocalStorage() {
-                    localStorage.setItem('ndubcc_forge_landscape_orig_members', JSON.stringify(this.members));
+                    try {
+                        localStorage.setItem('ndubcc_forge_landscape_orig_members', JSON.stringify(this.members));
+                    } catch(e) {
+                        console.warn("LocalStorage quota exceeded, optimizing stored payload:", e);
+                        const lightweightMembers = this.members.map(m => ({
+                            ...m,
+                            photo: (m.photo && m.photo.startsWith('data:') && m.photo.length > 300000) ? '' : m.photo
+                        }));
+                        try {
+                            localStorage.setItem('ndubcc_forge_landscape_orig_members', JSON.stringify(lightweightMembers));
+                            this.showToast('Local storage full. Cloud sync active.', 'info');
+                        } catch(e2) {
+                            console.error("Failed to store members to localStorage:", e2);
+                        }
+                    }
                 },
                 loadMembersFromLocalStorage() {
                     const saved = localStorage.getItem('ndubcc_forge_landscape_orig_members');
