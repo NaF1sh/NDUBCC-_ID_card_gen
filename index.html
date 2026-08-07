@@ -535,22 +535,33 @@
         <!-- Main Workspace Area -->
         <main class="flex-1 flex flex-col min-h-0 relative">
             <!-- Top Dashboard Bar -->
-            <header class="bg-[#0f1424]/80 backdrop-blur-md border-b border-slate-800/80 px-8 py-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div>
-                    <h2 class="text-sm font-bold uppercase tracking-widest text-slate-250 font-mono flex items-center gap-2">
-                        <span>WORKSPACE</span>
-                        <span class="w-1.5 h-1.5 bg-orange-500 rounded-full animate-ping"></span>
-                        <span class="text-[10px] text-orange-500 font-normal">REAL-TIME CALIBRATOR</span>
-                    </h2>
-                    <p class="text-xs text-slate-400 mt-1">Calibrated at landscape standard 85mm x 54mm. Target print resolution: 300 DPI.</p>
+            <header class="bg-[#0f1424]/90 backdrop-blur-md border-b border-slate-800/80 px-6 py-3 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                <div class="flex items-center space-x-3">
+                    <!-- Main View Switcher Tabs -->
+                    <div class="flex bg-[#060912] p-1 rounded-xl border border-slate-800/80">
+                        <button @click="activeMainView = 'editor'" 
+                                :class="activeMainView === 'editor' ? 'bg-[#ea580c] text-white font-bold shadow-lg shadow-orange-500/20' : 'text-slate-400 hover:text-slate-200'"
+                                class="px-4 py-1.5 rounded-lg text-xs font-mono transition-all flex items-center gap-2">
+                            <span>🎴</span>
+                            <span>ID CARD FORGE</span>
+                        </button>
+                        <button @click="activeMainView = 'database'" 
+                                :class="activeMainView === 'database' ? 'bg-[#ea580c] text-white font-bold shadow-lg shadow-orange-500/20' : 'text-slate-400 hover:text-slate-200'"
+                                class="px-4 py-1.5 rounded-lg text-xs font-mono transition-all flex items-center gap-2">
+                            <span>🗄️</span>
+                            <span>DATABASE EXPLORER</span>
+                            <span v-if="members.length > 0" class="px-1.5 py-0.2 bg-orange-950 text-orange-300 text-[10px] rounded-full border border-orange-500/30 font-bold">{{ members.length }}</span>
+                        </button>
+                    </div>
                 </div>
+
                 <div class="flex items-center space-x-3">
                     <div class="flex items-center space-x-2 bg-[#080c16] px-3 py-1.5 rounded-lg border border-slate-800 text-[10px] font-mono">
                         <span class="w-2 h-2 rounded-full" :class="cloudConnected ? 'bg-green-500 animate-pulse' : 'bg-orange-500'"></span>
                         <span class="text-slate-300 font-bold">{{ cloudConnected ? 'SUPABASE CLOUD SYNC' : 'LOCAL MODE' }}</span>
                     </div>
 
-                    <div class="flex items-center space-x-4 bg-[#080c16] p-1.5 rounded-lg border border-slate-800">
+                    <div v-if="activeMainView === 'editor'" class="flex items-center space-x-4 bg-[#080c16] p-1.5 rounded-lg border border-slate-800">
                         <span class="text-[10px] font-mono font-bold text-slate-400 tracking-wider">ZOOM:</span>
                         <input type="range" min="4" max="10" step="0.5" v-model.number="previewScale" class="h-1 bg-slate-850 rounded-lg appearance-none cursor-pointer accent-orange-500">
                         <span class="text-xs text-orange-500 font-mono font-bold w-12 text-right">{{ Math.round(previewScale * 10) }}%</span>
@@ -563,213 +574,451 @@
                 </div>
             </header>
 
-            <!-- Card Preview Area -->
-            <section class="p-8 flex flex-col items-center justify-center bg-[#070a13] flex-1 min-h-[350px] relative border-b border-slate-800/60">
-                <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(234,88,12,0.06),transparent_70%)] pointer-events-none"></div>
-                <div class="relative flex flex-col items-center max-w-full z-10">
-                    <!-- Loading Indicator overlay -->
-                    <div v-if="loading" class="absolute inset-0 bg-cyber-bg/85 backdrop-blur-sm flex items-center justify-center z-35 rounded-2xl border border-slate-800">
-                        <div class="flex flex-col items-center space-y-3">
-                            <div class="w-10 h-10 border-2 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
-                            <span class="text-xs font-bold font-mono tracking-wider text-orange-400">COMPILING PRINT ASSETS...</span>
-                        </div>
-                    </div>
+            <!-- Toast Notification Banner -->
+            <transition name="fade">
+                <div v-if="toast.show" class="fixed top-16 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-2xl border font-mono text-xs backdrop-blur-md"
+                     :class="toast.type === 'success' ? 'bg-slate-900/90 text-green-400 border-green-500/40 shadow-green-500/10' : 'bg-slate-900/90 text-orange-400 border-orange-500/40 shadow-orange-500/10'">
+                    <span>{{ toast.type === 'success' ? '✅' : 'ℹ️' }}</span>
+                    <span class="font-bold">{{ toast.message }}</span>
+                </div>
+            </transition>
 
-                    <!-- WYSIWYG Active Card Rendering Frame -->
-                    <div v-if="activeMember" 
-                          :style="{ width: (85 * previewScale) + 'px', height: (54 * previewScale) + 'px', overflow: 'hidden' }"
-                          class="relative card-shadow rounded-[3.8mm] select-none bg-white border border-slate-700 transition-all duration-100 flex-shrink-0"
-                          @mousemove="onDragMove" @mouseup="onDragEnd" @mouseleave="onDragEnd">
-                        
-                        <!-- Background image rendering / fallback grid rendering -->
-                        <div class="absolute inset-0 z-0 pointer-events-none" style="position:absolute;inset:0;overflow:hidden;">
-                            <img v-if="settings.backgroundImage" :src="settings.backgroundImage" class="w-full h-full object-cover" style="width:100%;height:100%;object-fit:cover;">
-                            <!-- Fallback vector template — percentage-based, scales with card -->
-                            <div v-else class="card-template-inner" :style="{ fontSize: previewScale + 'px' }">
-                                <!-- Bottom Orange Bar -->
-                                <div style="position:absolute;bottom:0;left:0;right:0;height:13%;background:#ea580c;display:flex;align-items:center;justify-content:center;">
-                                    <span style="color:white;font-size:2.56em;font-weight:800;letter-spacing:0.03em;font-family:'Outfit',sans-serif;white-space:nowrap;">Be The Crowd Make NDUB Proud</span>
-                                </div>
-
-                                <!-- NDUBCC Logo (top-left) -->
-                                <div style="position:absolute;top:2.6%;left:2.1%;width:17.9%;height:34.8%;">
-                                    <svg viewBox="0 0 152 188" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
-                                        <circle cx="76" cy="82" r="74" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="3"/>
-                                        <circle cx="76" cy="82" r="62" fill="#1e293b"/>
-                                        <rect x="38" y="48" width="76" height="56" rx="6" fill="none" stroke="#f97316" stroke-width="5"/>
-                                        <rect x="43" y="53" width="66" height="46" rx="4" fill="#0f172a"/>
-                                        <text x="76" y="83" font-family="monospace" font-size="24" fill="#f97316" text-anchor="middle" font-weight="bold">&lt;/&gt;</text>
-                                        <rect x="70" y="104" width="12" height="9" fill="#94a3b8"/>
-                                        <rect x="56" y="112" width="40" height="6" rx="3" fill="#94a3b8"/>
-                                        <text x="76" y="40" font-family="Arial,sans-serif" font-size="14" fill="white" text-anchor="middle" font-weight="800" letter-spacing="3">NDUB</text>
-                                        <path d="M 14 128 Q 76 154 138 128 L 138 150 Q 76 178 14 150 Z" fill="#f97316"/>
-                                        <text x="76" y="143" font-family="Arial,sans-serif" font-size="9.5" fill="white" text-anchor="middle" font-weight="700" letter-spacing="1">NOTRE DAME UNIVERSITY</text>
-                                        <text x="76" y="157" font-family="Arial,sans-serif" font-size="8.5" fill="white" text-anchor="middle" font-weight="700" letter-spacing="1">BANGLADESH</text>
-                                        <text x="76" y="180" font-family="Arial,sans-serif" font-size="11" fill="#f97316" text-anchor="middle" font-weight="900" letter-spacing="2">COMPUTER CLUB</text>
-                                    </svg>
-                                </div>
-
-                                <!-- Header Title (right of logo) -->
-                                <div style="position:absolute;left:21.4%;top:4.1%;right:1.4%;text-align:center;color:#ea580c;font-family:'Outfit',sans-serif;line-height:1.2;">
-                                    <div style="font-size:4em;font-weight:800;">Notre Dame University Bangladesh</div>
-                                    <div style="font-size:3.44em;font-weight:700;margin-top:0.12em;">Computer Club (NDUBCC)</div>
-                                </div>
-
-                                <!-- Membership Id Card Pill Badge -->
-                                <div style="position:absolute;left:50%;top:37%;transform:translateX(-50%);background:#475569;color:white;border-radius:999px;padding:0.35em 1.8em;font-size:2em;font-weight:600;white-space:nowrap;font-family:'Outfit',sans-serif;">
-                                    Membership Id Card
-                                </div>
-
-                                <!-- Moderator Signature (right side) -->
-                                <div style="position:absolute;right:3.3%;top:57%;text-align:center;width:19.4%;">
-                                    <svg viewBox="0 0 165 55" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M 8 38 C 22 18, 36 42, 50 30 C 64 18, 75 44, 90 28 C 105 14, 118 40, 135 30 C 148 22, 155 34, 158 32"
-                                              fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                        <path d="M 18 44 C 35 50, 55 46, 70 42"
-                                              fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
-                                        <path d="M 82 35 C 88 30, 95 45, 100 38"
-                                              fill="none" stroke="#1e293b" stroke-width="1.5" stroke-linecap="round"/>
-                                    </svg>
-                                    <div style="border-top:2px solid #334155;margin:0 5%;padding-top:0.35em;font-size:1.56em;font-weight:700;color:#475569;letter-spacing:0.06em;font-family:'Outfit',sans-serif;">Moderator</div>
-                                </div>
+            <!-- VIEW 1: ID CARD EDITOR WORKSPACE -->
+            <div v-show="activeMainView === 'editor'" class="flex-1 flex flex-col min-h-0 overflow-y-auto custom-scroll">
+                <!-- Card Preview Area -->
+                <section class="p-8 flex flex-col items-center justify-center bg-[#070a13] flex-1 min-h-[350px] relative border-b border-slate-800/60">
+                    <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(234,88,12,0.06),transparent_70%)] pointer-events-none"></div>
+                    <div class="relative flex flex-col items-center max-w-full z-10">
+                        <!-- Loading Indicator overlay -->
+                        <div v-if="loading" class="absolute inset-0 bg-cyber-bg/85 backdrop-blur-sm flex items-center justify-center z-35 rounded-2xl border border-slate-800">
+                            <div class="flex flex-col items-center space-y-3">
+                                <div class="w-10 h-10 border-2 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
+                                <span class="text-xs font-bold font-mono tracking-wider text-orange-400">COMPILING PRINT ASSETS...</span>
                             </div>
                         </div>
 
-                        <!-- Absolute drag components -->
-                        <!-- Profile Photo (no border — border is overlaid separately on top) -->
-                        <div v-if="settings.fields.photo.enabled" 
-                             :style="getFieldStyle('photo')"
-                             @mousedown.prevent="onDragStart($event, 'photo')"
-                             class="absolute cursor-move overflow-hidden z-10 select-none">
-                            <img v-if="activeMember.photo" :src="activeMember.photo" class="w-full h-full object-cover">
-                            <!-- Fully transparent placeholder — no fill, just the hint text -->
-                            <div v-else class="w-full h-full flex items-center justify-center" style="background:transparent;"></div>
-                        </div>
-
-                        <!-- Photo Frame Border Overlay (always on top of the photo, pointer-events-none) -->
-                        <div v-if="settings.fields.photo.enabled"
-                             :style="getFieldStyle('photo')"
-                             class="absolute z-20 pointer-events-none select-none"
-                             style="border: 4px solid #ea580c; background: transparent;">
-                        </div>
-
-                        <!-- Detail Rows positioned as absolute labels/values -->
-                        <!-- Name field -->
-                        <div v-if="settings.fields.name.enabled" 
-                             :style="getFieldRowStyle('name')"
-                             @mousedown.prevent="onDragStart($event, 'name')"
-                             class="absolute w-full cursor-move select-none z-10 hover:bg-orange-500/10 rounded flex items-center">
-                            <span :style="getLabelStyle('name')" class="absolute text-slate-900 font-bold">NAME</span>
-                            <span :style="getValueStyle('name')" class="absolute text-slate-900 font-bold">: {{ formatString(activeMember.name, 'name') }}</span>
-                        </div>
-
-                        <!-- Program field -->
-                        <div v-if="settings.fields.program.enabled" 
-                             :style="getFieldRowStyle('program')"
-                             @mousedown.prevent="onDragStart($event, 'program')"
-                             class="absolute w-full cursor-move select-none z-10 hover:bg-orange-500/10 rounded flex items-center">
-                            <span :style="getLabelStyle('program')" class="absolute text-slate-900 font-bold">PROGRAM</span>
-                            <span :style="getValueStyle('program')" class="absolute text-slate-900 font-bold">: {{ getProgramName(activeMember.program) }}</span>
-                        </div>
-
-                        <!-- NDUB ID field -->
-                        <div v-if="settings.fields.ndub_id.enabled" 
-                             :style="getFieldRowStyle('ndub_id')"
-                             @mousedown.prevent="onDragStart($event, 'ndub_id')"
-                             class="absolute w-full cursor-move select-none z-10 hover:bg-orange-500/10 rounded flex items-center">
-                            <span :style="getLabelStyle('ndub_id')" class="absolute text-slate-900 font-bold">NDUB ID</span>
-                            <span :style="getValueStyle('ndub_id')" class="absolute text-slate-900 font-bold">: {{ formatString(activeMember.ndub_id, 'ndub_id') }}</span>
-                        </div>
-
-                        <!-- Club ID field -->
-                        <div v-if="settings.fields.club_id.enabled" 
-                             :style="getFieldRowStyle('club_id')"
-                             @mousedown.prevent="onDragStart($event, 'club_id')"
-                             class="absolute w-full cursor-move select-none z-10 hover:bg-orange-500/10 rounded flex items-center">
-                            <span :style="getLabelStyle('club_id')" class="absolute text-slate-900 font-bold">CLUB ID</span>
-                            <span :style="getValueStyle('club_id')" class="absolute text-slate-900 font-bold">: {{ formatString(activeMember.club_id, 'club_id') }}</span>
-                        </div>
-                    </div>
-
-                    <div v-else class="text-slate-500 italic text-sm font-mono tracking-wide bg-slate-900/40 px-6 py-4 rounded-xl border border-slate-800/80">NO MEMBER RECORD SELECTED</div>
-
-                    <!-- Single Download Buttons -->
-                    <div v-if="activeMember" class="flex gap-4 mt-6">
-                        <button @click="downloadSinglePNG" class="px-5 py-2.5 bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-orange-500/10 hover:shadow-orange-500/25 transition-all font-mono tracking-wider uppercase">
-                            📥 Download PNG
-                        </button>
-                        <button @click="downloadSinglePDF" class="px-5 py-2.5 bg-[#0f1424] hover:bg-[#18203a] text-slate-200 border border-slate-800 text-xs font-bold rounded-xl shadow-md transition-all font-mono tracking-wider uppercase">
-                            📄 Download PDF
-                        </button>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Bottom Members List Panel -->
-            <section class="bg-[#0f1424] border-t border-slate-800 p-8 overflow-y-auto max-h-[400px] flex-shrink-0 custom-scroll">
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-5">
-                    <h3 class="font-mono text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center space-x-2.5">
-                        <span>Database Members</span>
-                        <span class="text-[10px] bg-orange-500/15 border border-orange-500/30 text-orange-400 font-bold px-2 py-0.5 rounded-full font-mono">{{ filteredMembers.length }} RECORDS</span>
-                    </h3>
-                    <div class="flex gap-2">
-                        <button @click="toggleSelectAll" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-850 text-slate-300 hover:text-slate-100 border border-slate-800 text-xs font-bold rounded-lg transition-all font-mono">
-                            {{ selectedMembers.length === filteredMembers.length ? 'DESELECT ALL' : 'SELECT ALL' }}
-                        </button>
-                        <button @click="deleteSelected" :disabled="selectedMembers.length === 0" class="px-3.5 py-2 bg-red-950/40 hover:bg-red-900 border border-red-800/40 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-bold rounded-lg transition-all text-red-400 font-mono">
-                            🗑️ DELETE SELECTED
-                        </button>
-                    </div>
-                </div>
-
-                <div class="border border-slate-800 rounded-xl overflow-hidden shadow-2xl bg-[#080c16]/50">
-                    <table class="w-full text-left text-xs">
-                        <thead class="bg-[#0d1120] text-slate-400 font-bold border-b border-slate-800/80 uppercase tracking-widest font-mono text-[10px]">
-                            <tr>
-                                <th class="p-3 text-center w-12">Select</th>
-                                <th class="p-3 w-16">Photo</th>
-                                <th class="p-3">Club ID</th>
-                                <th class="p-3">Name</th>
-                                <th class="p-3">NDUB ID</th>
-                                <th class="p-3">Program / Section</th>
-                                <th class="p-3">Designation</th>
-                                <th class="p-3 text-center">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-850 text-slate-300">
-                            <tr v-for="member in filteredMembers" :key="member.club_id" 
-                                :class="activeMember && activeMember.club_id === member.club_id ? 'bg-orange-500/5 border-l-2 border-l-orange-500' : 'hover:bg-slate-900/30'" 
-                                class="transition-colors">
-                                <td class="p-3 text-center">
-                                    <input type="checkbox" :value="member.club_id" v-model="selectedMembers" class="rounded text-orange-500 bg-[#060912] border-slate-800 focus:ring-0">
-                                </td>
-                                <td class="p-3" @click="selectMember(member)">
-                                    <img v-if="member.photo" :src="member.photo" class="w-8 h-10 object-cover rounded border border-slate-700 shadow-md cursor-pointer hover:scale-105 transition-all">
-                                    <div v-else class="w-8 h-10 bg-slate-900 rounded border border-slate-800 flex items-center justify-center text-slate-600 text-base cursor-pointer hover:border-orange-500/50 transition-all">👤</div>
-                                </td>
-                                <td class="p-3 font-mono font-bold cursor-pointer text-orange-400/90 text-xs" @click="selectMember(member)">{{ member.club_id }}</td>
-                                <td class="p-3 font-semibold text-slate-100 cursor-pointer text-xs" @click="selectMember(member)">{{ member.name }}</td>
-                                <td class="p-3 cursor-pointer text-slate-400 font-mono text-xs" @click="selectMember(member)">{{ member.ndub_id }}</td>
-                                <td class="p-3 cursor-pointer" @click="selectMember(member)">
-                                    <span class="px-2 py-0.5 bg-orange-500/10 border border-orange-500/20 rounded text-orange-400 font-mono text-[10px] font-bold mr-1">{{ member.program }}</span>
-                                    <span class="text-slate-400 font-mono text-[10px]">SEC: {{ member.section }}</span>
-                                </td>
-                                <td class="p-3 font-medium text-slate-400 cursor-pointer text-xs" @click="selectMember(member)">{{ member.designation }}</td>
-                                <td class="p-3 text-center">
-                                    <div class="flex items-center justify-center space-x-3 font-mono text-[10px]">
-                                        <button @click.stop="openEditMemberModal(member)" class="text-orange-400 hover:text-orange-300 font-bold uppercase tracking-wider">Edit</button>
-                                        <button @click.stop="deleteSingleMember(member.club_id)" class="text-red-400 hover:text-red-300 font-bold uppercase tracking-wider">Delete</button>
+                        <!-- WYSIWYG Active Card Rendering Frame -->
+                        <div v-if="activeMember" 
+                              :style="{ width: (85 * previewScale) + 'px', height: (54 * previewScale) + 'px', overflow: 'hidden' }"
+                              class="relative card-shadow rounded-[3.8mm] select-none bg-white border border-slate-700 transition-all duration-100 flex-shrink-0"
+                              @mousemove="onDragMove" @mouseup="onDragEnd" @mouseleave="onDragEnd">
+                            
+                            <!-- Background image rendering / fallback grid rendering -->
+                            <div class="absolute inset-0 z-0 pointer-events-none" style="position:absolute;inset:0;overflow:hidden;">
+                                <img v-if="settings.backgroundImage" :src="settings.backgroundImage" class="w-full h-full object-cover" style="width:100%;height:100%;object-fit:cover;">
+                                <!-- Fallback vector template — percentage-based, scales with card -->
+                                <div v-else class="card-template-inner" :style="{ fontSize: previewScale + 'px' }">
+                                    <!-- Bottom Orange Bar -->
+                                    <div style="position:absolute;bottom:0;left:0;right:0;height:13%;background:#ea580c;display:flex;align-items:center;justify-content:center;">
+                                        <span style="color:white;font-size:2.56em;font-weight:800;letter-spacing:0.03em;font-family:'Outfit',sans-serif;white-space:nowrap;">Be The Crowd Make NDUB Proud</span>
                                     </div>
-                                </td>
-                            </tr>
-                            <tr v-if="filteredMembers.length === 0">
-                                <td colspan="8" class="p-8 text-center text-slate-500 italic font-mono">No records found. Click "+ New Member" to add one.</td>
-                            </tr>
-                        </tbody>
-                    </table>
+
+                                    <!-- NDUBCC Logo (top-left) -->
+                                    <div style="position:absolute;top:2.6%;left:2.1%;width:17.9%;height:34.8%;">
+                                        <svg viewBox="0 0 152 188" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+                                            <circle cx="76" cy="82" r="74" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="3"/>
+                                            <circle cx="76" cy="82" r="62" fill="#1e293b"/>
+                                            <rect x="38" y="48" width="76" height="56" rx="6" fill="none" stroke="#f97316" stroke-width="5"/>
+                                            <rect x="43" y="53" width="66" height="46" rx="4" fill="#0f172a"/>
+                                            <text x="76" y="83" font-family="monospace" font-size="24" fill="#f97316" text-anchor="middle" font-weight="bold">&lt;/&gt;</text>
+                                            <rect x="70" y="104" width="12" height="9" fill="#94a3b8"/>
+                                            <rect x="56" y="112" width="40" height="6" rx="3" fill="#94a3b8"/>
+                                            <text x="76" y="40" font-family="Arial,sans-serif" font-size="14" fill="white" text-anchor="middle" font-weight="800" letter-spacing="3">NDUB</text>
+                                            <path d="M 14 128 Q 76 154 138 128 L 138 150 Q 76 178 14 150 Z" fill="#f97316"/>
+                                            <text x="76" y="143" font-family="Arial,sans-serif" font-size="9.5" fill="white" text-anchor="middle" font-weight="700" letter-spacing="1">NOTRE DAME UNIVERSITY</text>
+                                            <text x="76" y="157" font-family="Arial,sans-serif" font-size="8.5" fill="white" text-anchor="middle" font-weight="700" letter-spacing="1">BANGLADESH</text>
+                                            <text x="76" y="180" font-family="Arial,sans-serif" font-size="11" fill="#f97316" text-anchor="middle" font-weight="900" letter-spacing="2">COMPUTER CLUB</text>
+                                        </svg>
+                                    </div>
+
+                                    <!-- Header Title (right of logo) -->
+                                    <div style="position:absolute;left:21.4%;top:4.1%;right:1.4%;text-align:center;color:#ea580c;font-family:'Outfit',sans-serif;line-height:1.2;">
+                                        <div style="font-size:4em;font-weight:800;">Notre Dame University Bangladesh</div>
+                                        <div style="font-size:3.44em;font-weight:700;margin-top:0.12em;">Computer Club (NDUBCC)</div>
+                                    </div>
+
+                                    <!-- Membership Id Card Pill Badge -->
+                                    <div style="position:absolute;left:50%;top:37%;transform:translateX(-50%);background:#475569;color:white;border-radius:999px;padding:0.35em 1.8em;font-size:2em;font-weight:600;white-space:nowrap;font-family:'Outfit',sans-serif;">
+                                        Membership Id Card
+                                    </div>
+
+                                    <!-- Moderator Signature (right side) -->
+                                    <div style="position:absolute;right:3.3%;top:57%;text-align:center;width:19.4%;">
+                                        <svg viewBox="0 0 165 55" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+                                            <path d="M 8 38 C 22 18, 36 42, 50 30 C 64 18, 75 44, 90 28 C 105 14, 118 40, 135 30 C 148 22, 155 34, 158 32"
+                                                  fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                            <path d="M 18 44 C 35 50, 55 46, 70 42"
+                                                  fill="none" stroke="#1e293b" stroke-width="1.8" stroke-linecap="round"/>
+                                            <path d="M 82 35 C 88 30, 95 45, 100 38"
+                                                  fill="none" stroke="#1e293b" stroke-width="1.5" stroke-linecap="round"/>
+                                        </svg>
+                                        <div style="border-top:2px solid #334155;margin:0 5%;padding-top:0.35em;font-size:1.56em;font-weight:700;color:#475569;letter-spacing:0.06em;font-family:'Outfit',sans-serif;">Moderator</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Absolute drag components -->
+                            <!-- Profile Photo (no border — border is overlaid separately on top) -->
+                            <div v-if="settings.fields.photo.enabled" 
+                                 :style="getFieldStyle('photo')"
+                                 @mousedown.prevent="onDragStart($event, 'photo')"
+                                 class="absolute cursor-move overflow-hidden z-10 select-none">
+                                <img v-if="activeMember.photo" :src="activeMember.photo" class="w-full h-full object-cover">
+                                <div v-else class="w-full h-full flex items-center justify-center" style="background:transparent;"></div>
+                            </div>
+
+                            <!-- Photo Frame Border Overlay -->
+                            <div v-if="settings.fields.photo.enabled"
+                                 :style="getFieldStyle('photo')"
+                                 class="absolute z-20 pointer-events-none select-none"
+                                 style="border: 4px solid #ea580c; background: transparent;">
+                            </div>
+
+                            <!-- Detail Rows -->
+                            <div v-if="settings.fields.name.enabled" 
+                                 :style="getFieldRowStyle('name')"
+                                 @mousedown.prevent="onDragStart($event, 'name')"
+                                 class="absolute w-full cursor-move select-none z-10 hover:bg-orange-500/10 rounded flex items-center">
+                                <span :style="getLabelStyle('name')" class="absolute text-slate-900 font-bold">NAME</span>
+                                <span :style="getValueStyle('name')" class="absolute text-slate-900 font-bold">: {{ formatString(activeMember.name, 'name') }}</span>
+                            </div>
+
+                            <div v-if="settings.fields.program.enabled" 
+                                 :style="getFieldRowStyle('program')"
+                                 @mousedown.prevent="onDragStart($event, 'program')"
+                                 class="absolute w-full cursor-move select-none z-10 hover:bg-orange-500/10 rounded flex items-center">
+                                <span :style="getLabelStyle('program')" class="absolute text-slate-900 font-bold">PROGRAM</span>
+                                <span :style="getValueStyle('program')" class="absolute text-slate-900 font-bold">: {{ getProgramName(activeMember.program) }}</span>
+                            </div>
+
+                            <div v-if="settings.fields.ndub_id.enabled" 
+                                 :style="getFieldRowStyle('ndub_id')"
+                                 @mousedown.prevent="onDragStart($event, 'ndub_id')"
+                                 class="absolute w-full cursor-move select-none z-10 hover:bg-orange-500/10 rounded flex items-center">
+                                <span :style="getLabelStyle('ndub_id')" class="absolute text-slate-900 font-bold">NDUB ID</span>
+                                <span :style="getValueStyle('ndub_id')" class="absolute text-slate-900 font-bold">: {{ formatString(activeMember.ndub_id, 'ndub_id') }}</span>
+                            </div>
+
+                            <div v-if="settings.fields.club_id.enabled" 
+                                 :style="getFieldRowStyle('club_id')"
+                                 @mousedown.prevent="onDragStart($event, 'club_id')"
+                                 class="absolute w-full cursor-move select-none z-10 hover:bg-orange-500/10 rounded flex items-center">
+                                <span :style="getLabelStyle('club_id')" class="absolute text-slate-900 font-bold">CLUB ID</span>
+                                <span :style="getValueStyle('club_id')" class="absolute text-slate-900 font-bold">: {{ formatString(activeMember.club_id, 'club_id') }}</span>
+                            </div>
+                        </div>
+
+                        <div v-else class="text-slate-500 italic text-sm font-mono tracking-wide bg-slate-900/40 px-6 py-4 rounded-xl border border-slate-800/80">NO MEMBER RECORD SELECTED</div>
+
+                        <!-- Single Download Buttons -->
+                        <div v-if="activeMember" class="flex gap-4 mt-6">
+                            <button @click="downloadSinglePNG" class="px-5 py-2.5 bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-orange-500/10 hover:shadow-orange-500/25 transition-all font-mono tracking-wider uppercase">
+                                📥 Download PNG
+                            </button>
+                            <button @click="downloadSinglePDF" class="px-5 py-2.5 bg-[#0f1424] hover:bg-[#18203a] text-slate-200 border border-slate-800 text-xs font-bold rounded-xl shadow-md transition-all font-mono tracking-wider uppercase">
+                                📄 Download PDF
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Bottom Members Quick Strip -->
+                <section class="bg-[#0f1424] border-t border-slate-800 p-6 overflow-y-auto max-h-[300px] flex-shrink-0 custom-scroll">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-mono text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                            <span>Selected Member for Card Generation</span>
+                            <span class="text-[10px] bg-orange-500/15 border border-orange-500/30 text-orange-400 font-bold px-2 py-0.5 rounded-full font-mono">{{ filteredMembers.length }} TOTAL</span>
+                        </h3>
+                        <button @click="activeMainView = 'database'" class="text-xs text-orange-400 hover:underline font-mono font-bold">
+                            View Full Database Explorer →
+                        </button>
+                    </div>
+                    <div class="flex gap-3 overflow-x-auto pb-2 custom-scroll">
+                        <div v-for="m in filteredMembers" :key="m.club_id" 
+                             @click="selectMember(m)"
+                             :class="activeMember && activeMember.club_id === m.club_id ? 'bg-orange-500/15 border-orange-500 shadow-lg shadow-orange-500/10' : 'bg-[#080c16] border-slate-800 hover:border-slate-700'"
+                             class="p-3 rounded-xl border flex items-center gap-3 cursor-pointer shrink-0 w-64 transition-all">
+                            <img v-if="m.photo" :src="m.photo" class="w-9 h-11 object-cover rounded-md border border-slate-700">
+                            <div v-else class="w-9 h-11 bg-slate-900 rounded-md border border-slate-800 flex items-center justify-center text-slate-600">👤</div>
+                            <div class="min-w-0 flex-1">
+                                <div class="text-xs font-bold text-slate-200 truncate">{{ m.name }}</div>
+                                <div class="text-[10px] text-orange-400 font-mono font-semibold">{{ m.club_id }}</div>
+                                <div class="text-[10px] text-slate-500 font-mono truncate">{{ m.program }} - Sec {{ m.section }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+
+            <!-- VIEW 2: DEDICATED CLEAN DATABASE EXPLORER -->
+            <div v-show="activeMainView === 'database'" class="flex-1 flex flex-col min-h-0 bg-[#070b17] overflow-y-auto custom-scroll p-8 space-y-6">
+                
+                <!-- Stat Cards Banner -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-[#0f1424] p-5 rounded-2xl border border-slate-800/80 shadow-xl relative overflow-hidden">
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono mb-1">TOTAL RECORDS</div>
+                        <div class="text-3xl font-black text-white font-mono flex items-center gap-2">
+                            <span>{{ members.length }}</span>
+                            <span class="text-xs font-normal text-slate-500">members</span>
+                        </div>
+                        <div class="text-[10px] text-slate-500 font-mono mt-2">Saved in Supabase & Local</div>
+                        <div class="absolute -right-3 -bottom-3 text-5xl opacity-10">👥</div>
+                    </div>
+
+                    <div class="bg-[#0f1424] p-5 rounded-2xl border border-slate-800/80 shadow-xl relative overflow-hidden">
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono mb-1">CLOUD SYNC STATUS</div>
+                        <div class="text-xl font-bold font-mono flex items-center gap-2 mt-1" :class="cloudConnected ? 'text-green-400' : 'text-orange-400'">
+                            <span class="w-2.5 h-2.5 rounded-full" :class="cloudConnected ? 'bg-green-500 animate-pulse' : 'bg-orange-500'"></span>
+                            <span>{{ cloudConnected ? 'Supabase Live' : 'Offline / Local' }}</span>
+                        </div>
+                        <div class="text-[10px] text-slate-500 font-mono mt-2">Real-time database connection</div>
+                        <div class="absolute -right-3 -bottom-3 text-5xl opacity-10">☁️</div>
+                    </div>
+
+                    <div class="bg-[#0f1424] p-5 rounded-2xl border border-slate-800/80 shadow-xl relative overflow-hidden">
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono mb-1">PROGRAMS BREAKDOWN</div>
+                        <div class="flex flex-wrap gap-1.5 mt-2">
+                            <span v-for="(cnt, prog) in programCounts" :key="prog" class="px-2 py-0.5 bg-orange-500/10 border border-orange-500/20 text-orange-400 text-[10px] font-mono font-bold rounded">
+                                {{ prog }}: {{ cnt }}
+                            </span>
+                        </div>
+                        <div class="absolute -right-3 -bottom-3 text-5xl opacity-10">🎓</div>
+                    </div>
+
+                    <div class="bg-[#0f1424] p-5 rounded-2xl border border-slate-800/80 shadow-xl relative overflow-hidden flex flex-col justify-between">
+                        <div>
+                            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono mb-1">QUICK ACTIONS</div>
+                            <div class="text-xs text-slate-400 font-mono">Manage Database Records</div>
+                        </div>
+                        <div class="flex gap-2 mt-3">
+                            <button @click="openAddMemberModal" class="flex-1 py-2 bg-[#ea580c] hover:bg-orange-500 text-white font-mono text-xs font-bold rounded-lg shadow-lg shadow-orange-500/20 transition-all flex items-center justify-center gap-1">
+                                <span>+</span> ADD MEMBER
+                            </button>
+                            <button @click="refreshDatabase" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono text-xs font-bold rounded-lg transition-all" title="Refresh Cloud DB">
+                                🔄
+                            </button>
+                        </div>
+                    </div>
                 </div>
-            </section>
+
+                <!-- Database Explorer Toolbar (Filters & Search) -->
+                <div class="bg-[#0f1424] p-5 rounded-2xl border border-slate-800/80 shadow-xl space-y-4">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <!-- Search Box -->
+                        <div class="relative flex-1 w-full">
+                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 text-sm">🔍</span>
+                            <input type="text" v-model="searchQuery" placeholder="Search database by Name, NDUB ID, Club ID, Email, Phone..." 
+                                   class="w-full pl-10 pr-4 py-2.5 bg-[#060912] border border-slate-800 rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-orange-500 transition-all font-mono">
+                        </div>
+
+                        <!-- Action Toolbar -->
+                        <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+                            <!-- View Toggle (Table vs Grid) -->
+                            <div class="flex bg-[#060912] p-1 rounded-xl border border-slate-800">
+                                <button @click="dbViewMode = 'table'" :class="dbViewMode === 'table' ? 'bg-slate-800 text-orange-400 font-bold' : 'text-slate-500 hover:text-slate-300'" class="px-3 py-1.5 rounded-lg text-xs font-mono transition-all">
+                                    📋 Table
+                                </button>
+                                <button @click="dbViewMode = 'grid'" :class="dbViewMode === 'grid' ? 'bg-slate-800 text-orange-400 font-bold' : 'text-slate-500 hover:text-slate-300'" class="px-3 py-1.5 rounded-lg text-xs font-mono transition-all">
+                                    🎴 Cards
+                                </button>
+                            </div>
+
+                            <!-- Export CSV -->
+                            <button @click="exportCSV" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded-xl text-xs font-bold font-mono transition-all flex items-center gap-1.5">
+                                📊 CSV
+                            </button>
+
+                            <!-- Delete Selected -->
+                            <button @click="deleteSelected" :disabled="selectedMembers.length === 0" class="px-3.5 py-2 bg-red-950/50 hover:bg-red-900 text-red-400 border border-red-800/50 disabled:opacity-30 disabled:cursor-not-allowed rounded-xl text-xs font-bold font-mono transition-all">
+                                🗑️ Delete ({{ selectedMembers.length }})
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Secondary Filter Selects -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800/60">
+                        <select v-model="filterProgram" class="bg-[#060912] border border-slate-800 rounded-xl p-2.5 text-xs text-slate-300 font-mono focus:outline-none focus:border-orange-500">
+                            <option value="">All Academic Programs</option>
+                            <option v-for="prog in programs" :value="prog.code">{{ prog.name }} ({{ prog.code }})</option>
+                        </select>
+                        <select v-model="filterBatch" class="bg-[#060912] border border-slate-800 rounded-xl p-2.5 text-xs text-slate-300 font-mono focus:outline-none focus:border-orange-500">
+                            <option value="">All Batches</option>
+                            <option v-for="b in uniqueBatches" :value="b">Batch {{ b }}</option>
+                        </select>
+                        <select v-model="filterDesignation" class="bg-[#060912] border border-slate-800 rounded-xl p-2.5 text-xs text-slate-300 font-mono focus:outline-none focus:border-orange-500">
+                            <option value="">All Club Designations</option>
+                            <option v-for="d in designations" :value="d">{{ d }}</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Database Records Content Area -->
+                <!-- MODE A: CLEAN TABLE VIEW -->
+                <div v-show="dbViewMode === 'table'" class="bg-[#0f1424] rounded-2xl border border-slate-800/80 shadow-2xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-[#090d19] text-slate-400 font-bold border-b border-slate-800 uppercase tracking-widest font-mono text-[10px]">
+                                <tr>
+                                    <th class="p-3.5 text-center w-12">
+                                        <input type="checkbox" @change="toggleSelectAll" :checked="selectedMembers.length === filteredMembers.length && filteredMembers.length > 0" class="rounded text-orange-500 bg-[#060912] border-slate-800 focus:ring-0">
+                                    </th>
+                                    <th class="p-3.5 w-14">Photo</th>
+                                    <th class="p-3.5">Club ID</th>
+                                    <th class="p-3.5">Full Name</th>
+                                    <th class="p-3.5">NDUB ID</th>
+                                    <th class="p-3.5">Program & Section</th>
+                                    <th class="p-3.5">Designation</th>
+                                    <th class="p-3.5">Contact</th>
+                                    <th class="p-3.5 text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-850 text-slate-300">
+                                <tr v-for="member in filteredMembers" :key="member.club_id" class="hover:bg-slate-900/50 transition-colors">
+                                    <td class="p-3.5 text-center">
+                                        <input type="checkbox" :value="member.club_id" v-model="selectedMembers" class="rounded text-orange-500 bg-[#060912] border-slate-800 focus:ring-0">
+                                    </td>
+                                    <td class="p-3.5">
+                                        <img v-if="member.photo" :src="member.photo" class="w-9 h-11 object-cover rounded-md border border-slate-700 shadow-md">
+                                        <div v-else class="w-9 h-11 bg-slate-900 rounded-md border border-slate-800 flex items-center justify-center text-slate-600 text-sm">👤</div>
+                                    </td>
+                                    <td class="p-3.5 font-mono font-bold text-orange-400">{{ member.club_id }}</td>
+                                    <td class="p-3.5 font-semibold text-white">{{ member.name }}</td>
+                                    <td class="p-3.5 font-mono text-slate-400">{{ member.ndub_id }}</td>
+                                    <td class="p-3.5">
+                                        <span class="px-2 py-0.5 bg-orange-500/10 border border-orange-500/20 rounded text-orange-400 font-mono text-[10px] font-bold mr-1.5">{{ member.program }}</span>
+                                        <span class="text-slate-400 font-mono text-[10px]">Sec {{ member.section }} • B{{ member.batch_number }}</span>
+                                    </td>
+                                    <td class="p-3.5">
+                                        <span class="px-2.5 py-1 bg-slate-800/80 border border-slate-700/60 rounded-full text-slate-300 font-mono text-[10px]">{{ member.designation }}</span>
+                                    </td>
+                                    <td class="p-3.5 text-slate-400 font-mono text-[11px]">
+                                        <div>{{ member.email }}</div>
+                                        <div class="text-[10px] text-slate-500">{{ member.phone_number }}</div>
+                                    </td>
+                                    <td class="p-3.5 text-center">
+                                        <div class="flex items-center justify-center space-x-2 font-mono text-[10px]">
+                                            <button @click="selectMemberForIDCard(member)" title="Forge ID Card" class="px-2 py-1 bg-orange-600/20 hover:bg-orange-600/40 text-orange-400 border border-orange-500/30 rounded font-bold">🎴 FORGE</button>
+                                            <button @click="viewMemberDetails(member)" title="View Details" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded">🔍 VIEW</button>
+                                            <button @click="openEditMemberModal(member)" title="Edit Record" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded">✏️ EDIT</button>
+                                            <button @click="deleteSingleMember(member.club_id)" title="Delete" class="px-2 py-1 bg-red-950/40 hover:bg-red-900 text-red-400 rounded">🗑️</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr v-if="filteredMembers.length === 0">
+                                    <td colspan="9" class="p-12 text-center text-slate-500 font-mono italic">
+                                        No matching member records found in the database.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- MODE B: CLEAN PHOTO CARDS GRID VIEW -->
+                <div v-show="dbViewMode === 'grid'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    <div v-for="member in filteredMembers" :key="member.club_id" 
+                         class="bg-[#0f1424] p-5 rounded-2xl border border-slate-800/80 shadow-xl flex flex-col justify-between hover:border-orange-500/40 transition-all group">
+                        
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-start">
+                                <img v-if="member.photo" :src="member.photo" class="w-14 h-18 object-cover rounded-xl border border-slate-700 shadow-md">
+                                <div v-else class="w-14 h-18 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-center text-slate-600 text-2xl">👤</div>
+                                <span class="px-2 py-0.5 bg-orange-500/10 border border-orange-500/20 text-orange-400 font-mono text-[10px] font-bold rounded-lg">{{ member.program }}</span>
+                            </div>
+
+                            <div>
+                                <h4 class="font-bold text-sm text-white group-hover:text-orange-400 transition-colors">{{ member.name }}</h4>
+                                <div class="text-xs font-mono text-orange-500 font-bold mt-0.5">{{ member.club_id }}</div>
+                            </div>
+
+                            <div class="space-y-1 text-[11px] font-mono text-slate-400 pt-2 border-t border-slate-850">
+                                <div><span class="text-slate-500">ID:</span> {{ member.ndub_id }}</div>
+                                <div><span class="text-slate-500">Role:</span> {{ member.designation }}</div>
+                                <div><span class="text-slate-500">Batch:</span> {{ member.batch_number }} (Sec {{ member.section }})</div>
+                                <div class="truncate"><span class="text-slate-500">Email:</span> {{ member.email }}</div>
+                            </div>
+                        </div>
+
+                        <div class="pt-4 mt-4 border-t border-slate-850 flex gap-2 font-mono text-[10px]">
+                            <button @click="selectMemberForIDCard(member)" class="flex-1 py-1.5 bg-[#ea580c] hover:bg-orange-500 text-white font-bold rounded-lg transition-all text-center">
+                                🎴 FORGE CARD
+                            </button>
+                            <button @click="viewMemberDetails(member)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg">
+                                🔍
+                            </button>
+                            <button @click="openEditMemberModal(member)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg">
+                                ✏️
+                            </button>
+                            <button @click="deleteSingleMember(member.club_id)" class="px-2.5 py-1.5 bg-red-950/40 hover:bg-red-900 text-red-400 rounded-lg">
+                                🗑️
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-if="filteredMembers.length === 0" class="col-span-full p-12 text-center text-slate-500 font-mono italic bg-[#0f1424] rounded-2xl border border-slate-800">
+                        No matching member records found in database.
+                    </div>
+                </div>
+
+            </div>
         </main>
+
+        <!-- MEMBER DETAIL QUICK VIEW MODAL -->
+        <div v-if="showDetailModal && detailMember" class="fixed inset-0 bg-[#060912]/80 backdrop-blur-md flex items-center justify-center z-50 p-4">
+            <div class="bg-[#0f1424] border border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 relative overflow-hidden space-y-5">
+                <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-500"></div>
+                
+                <div class="flex justify-between items-start">
+                    <div class="flex items-center space-x-3">
+                        <img v-if="detailMember.photo" :src="detailMember.photo" class="w-16 h-20 object-cover rounded-xl border border-slate-700 shadow-md">
+                        <div v-else class="w-16 h-20 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-center text-slate-600 text-3xl">👤</div>
+                        <div>
+                            <h3 class="text-base font-bold text-white font-sans">{{ detailMember.name }}</h3>
+                            <div class="text-xs font-mono font-bold text-orange-400">{{ detailMember.club_id }}</div>
+                            <span class="mt-1 inline-block px-2 py-0.5 bg-orange-500/10 border border-orange-500/20 text-orange-400 text-[10px] font-mono font-bold rounded">{{ detailMember.designation }}</span>
+                        </div>
+                    </div>
+                    <button @click="showDetailModal = false" class="text-slate-400 hover:text-slate-200 text-xl font-bold font-mono">×</button>
+                </div>
+
+                <div class="bg-[#060912] p-4 rounded-xl border border-slate-850 space-y-2.5 text-xs font-mono">
+                    <div class="flex justify-between border-b border-slate-850 pb-1.5">
+                        <span class="text-slate-500">NDUB University ID:</span>
+                        <span class="text-slate-200 font-bold">{{ detailMember.ndub_id }}</span>
+                    </div>
+                    <div class="flex justify-between border-b border-slate-850 pb-1.5">
+                        <span class="text-slate-500">Academic Program:</span>
+                        <span class="text-orange-400 font-bold">{{ detailMember.program }}</span>
+                    </div>
+                    <div class="flex justify-between border-b border-slate-850 pb-1.5">
+                        <span class="text-slate-500">Batch & Section:</span>
+                        <span class="text-slate-200">Batch {{ detailMember.batch_number }} (Sec {{ detailMember.section }})</span>
+                    </div>
+                    <div class="flex justify-between border-b border-slate-850 pb-1.5">
+                        <span class="text-slate-500">Joining Year:</span>
+                        <span class="text-slate-200">{{ detailMember.joining_year }}</span>
+                    </div>
+                    <div class="flex justify-between border-b border-slate-850 pb-1.5">
+                        <span class="text-slate-500">Email Address:</span>
+                        <span class="text-slate-200 text-[11px] truncate max-w-[200px]">{{ detailMember.email }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Phone Number:</span>
+                        <span class="text-slate-200">{{ detailMember.phone_number }}</span>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <button @click="selectMemberForIDCard(detailMember)" class="flex-1 py-2.5 bg-[#ea580c] hover:bg-orange-500 text-white font-mono text-xs font-bold rounded-xl shadow-lg shadow-orange-500/20 transition-all uppercase tracking-wider">
+                        🎴 Forge ID Card
+                    </button>
+                    <button @click="showDetailModal = false" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-mono text-xs font-bold rounded-xl transition-all">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
 
         <!-- ADD/EDIT MEMBER MODAL -->
         <div v-if="showMemberModal" class="fixed inset-0 bg-[#060912]/80 backdrop-blur-md flex items-center justify-center z-50 p-4">
@@ -930,13 +1179,23 @@
                     userProfiles: [],
                     isSuperAdmin: true,
 
+                    activeMainView: 'editor', // 'editor' | 'database'
+                    dbViewMode: 'table', // 'table' | 'grid'
                     activeTab: 'members',
                     previewScale: 9,
                     loading: false,
                     searchQuery: '',
                     filterProgram: '',
                     filterBatch: '',
+                    filterDesignation: '',
                     selectedMembers: [],
+
+                    // Member Detail View Modal
+                    showDetailModal: false,
+                    detailMember: null,
+
+                    // Toast Notification
+                    toast: { show: false, message: '', type: 'success' },
                     
                     // Design Calibration Settings (Landscape Orientation)
                     settings: {
@@ -1018,16 +1277,28 @@
                 },
                 filteredMembers() {
                     return this.members.filter(m => {
-                        const matchesSearch = m.name.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
-                                             m.ndub_id.includes(this.searchQuery) ||
-                                             m.club_id.toLowerCase().includes(this.searchQuery.toLowerCase());
+                        const q = this.searchQuery.toLowerCase();
+                        const matchesSearch = !q || (m.name && m.name.toLowerCase().includes(q)) ||
+                                             (m.ndub_id && m.ndub_id.includes(q)) ||
+                                             (m.email && m.email.toLowerCase().includes(q)) ||
+                                             (m.phone_number && m.phone_number.includes(q)) ||
+                                             (m.club_id && m.club_id.toLowerCase().includes(q));
                         const matchesProg = !this.filterProgram || m.program === this.filterProgram;
                         const matchesBatch = !this.filterBatch || m.batch_number === parseInt(this.filterBatch);
-                        return matchesSearch && matchesProg && matchesBatch;
+                        const matchesDesig = !this.filterDesignation || m.designation === this.filterDesignation;
+                        return matchesSearch && matchesProg && matchesBatch && matchesDesig;
                     });
                 },
                 selectedMembersCount() {
                     return this.selectedMembers.length;
+                },
+                programCounts() {
+                    const counts = {};
+                    this.programs.forEach(p => counts[p.code] = 0);
+                    this.members.forEach(m => {
+                        if (m.program && counts[m.program] !== undefined) counts[m.program]++;
+                    });
+                    return counts;
                 }
             },
             watch: {
@@ -1203,6 +1474,54 @@
                         console.warn("Cloud connection error:", err);
                         this.cloudConnected = false;
                     }
+                },
+                showToast(msg, type = 'success') {
+                    this.toast = { show: true, message: msg, type: type };
+                    setTimeout(() => { this.toast.show = false; }, 3500);
+                },
+                async refreshDatabase() {
+                    this.loading = true;
+                    await this.fetchCloudMembers();
+                    this.loading = false;
+                    this.showToast('Database refreshed & synced with cloud', 'success');
+                },
+                viewMemberDetails(member) {
+                    this.detailMember = member;
+                    this.showDetailModal = true;
+                },
+                selectMemberForIDCard(member) {
+                    this.activeMember = member;
+                    this.activeMainView = 'editor';
+                    this.showDetailModal = false;
+                    this.showToast(`Selected "${member.name}" for ID Card Forge`, 'success');
+                },
+                exportCSV() {
+                    if (!this.members || this.members.length === 0) {
+                        alert('No member records in database to export.');
+                        return;
+                    }
+                    const headers = ['Club ID', 'NDUB ID', 'Name', 'Program', 'Batch', 'Section', 'Designation', 'Email', 'Phone', 'Joining Year'];
+                    const rows = this.filteredMembers.map(m => [
+                        `"${(m.club_id || '').replace(/"/g, '""')}"`,
+                        `"${(m.ndub_id || '').replace(/"/g, '""')}"`,
+                        `"${(m.name || '').replace(/"/g, '""')}"`,
+                        `"${(m.program || '').replace(/"/g, '""')}"`,
+                        `"${(m.batch_number || '').toString().replace(/"/g, '""')}"`,
+                        `"${(m.section || '').replace(/"/g, '""')}"`,
+                        `"${(m.designation || '').replace(/"/g, '""')}"`,
+                        `"${(m.email || '').replace(/"/g, '""')}"`,
+                        `"${(m.phone_number || '').replace(/"/g, '""')}"`,
+                        `"${(m.joining_year || '').toString().replace(/"/g, '""')}"`
+                    ]);
+                    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+                    const encodedUri = encodeURI(csvContent);
+                    const link = document.createElement("a");
+                    link.setAttribute("href", encodedUri);
+                    link.setAttribute("download", `NDUBCC_Database_Export_${Date.now()}.csv`);
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    this.showToast(`Exported ${this.filteredMembers.length} records to CSV`, 'success');
                 },
                 // Formatting values according to style settings
                 formatString(str, key) {
@@ -1523,10 +1842,18 @@
                     if (supabaseClient) {
                         try {
                             const { error } = await supabaseClient.from('members').upsert([memberObj]);
-                            if (!error) this.cloudConnected = true;
+                            if (!error) {
+                                this.cloudConnected = true;
+                                this.showToast(`Saved "${memberObj.name}" to Supabase Database`, 'success');
+                            } else {
+                                this.showToast(`Saved locally (Cloud: ${error.message})`, 'info');
+                            }
                         } catch (e) {
                             console.warn("Supabase upsert warning:", e);
+                            this.showToast(`Saved locally to storage`, 'info');
                         }
+                    } else {
+                        this.showToast(`Saved "${memberObj.name}" to Local Storage`, 'success');
                     }
 
                     this.showMemberModal = false;
