@@ -123,6 +123,140 @@
     </style>
 </head>
 <body class="bg-cyber-bg text-slate-200 font-sans cyber-grid min-h-screen antialiased selection:bg-orange-500/35">
+
+<!-- ═══ AUTH GATE — pure HTML/JS, no Vue dependency ═══ -->
+<div id="ndubcc-gate">
+<style>
+#ndubcc-gate{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#070b18;font-family:'Fira Code','Courier New',monospace}
+#ndubcc-gate .gbg{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 70% 15%,rgba(234,88,12,.1),transparent 55%),radial-gradient(ellipse at 15% 85%,rgba(59,130,246,.06),transparent 45%)}
+#ndubcc-gate .card{position:relative;z-index:1;background:#111827;border:1px solid rgba(234,88,12,.18);border-radius:20px;padding:28px;width:100%;max-width:340px;box-shadow:0 24px 64px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.03)}
+#ndubcc-gate .logo{text-align:center;margin-bottom:22px}
+#ndubcc-gate .logo-icon{width:42px;height:42px;background:linear-gradient(135deg,rgba(234,88,12,.22),rgba(251,146,60,.08));border:1px solid rgba(234,88,12,.32);border-radius:12px;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:18px}
+#ndubcc-gate .logo-title{font-size:12px;font-weight:900;color:#f1f5f9;letter-spacing:3px}
+#ndubcc-gate .logo-sub{font-size:9px;color:#4b5563;letter-spacing:1.5px;margin-top:3px}
+#ndubcc-gate .tabs{display:flex;background:#080c16;border:1px solid rgba(255,255,255,.05);border-radius:9px;padding:3px;gap:2px;margin-bottom:18px}
+#ndubcc-gate .tb{flex:1;padding:7px 0;background:transparent;border:none;outline:none;color:#4b5563;font-family:inherit;font-size:10px;font-weight:700;letter-spacing:1px;cursor:pointer;border-radius:7px;transition:all .15s}
+#ndubcc-gate .tb.on{background:#ea580c;color:#fff;box-shadow:0 2px 12px rgba(234,88,12,.35)}
+#ndubcc-gate .gi{width:100%;box-sizing:border-box;background:#0d1117;border:1px solid rgba(255,255,255,.07);border-radius:9px;padding:10px 12px;color:#e2e8f0;font-family:inherit;font-size:11px;outline:none;transition:border-color .2s;display:block;margin-bottom:8px}
+#ndubcc-gate .gi:focus{border-color:rgba(234,88,12,.55)}
+#ndubcc-gate .gi::placeholder{color:#374151}
+#ndubcc-gate .gb{width:100%;padding:11px;background:linear-gradient(135deg,#ea580c,#c2410c);border:none;border-radius:9px;color:#fff;font-family:inherit;font-size:10px;font-weight:800;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all .2s;box-shadow:0 4px 16px rgba(234,88,12,.28)}
+#ndubcc-gate .gb:hover{opacity:.9;transform:translateY(-1px);box-shadow:0 6px 22px rgba(234,88,12,.38)}
+#ndubcc-gate .gb:disabled{opacity:.5;cursor:not-allowed;transform:none}
+#ndubcc-gate .gerr{font-size:10px;color:#f87171;text-align:center;padding:4px 0 8px;display:none}
+#ndubcc-gate .gv{display:none}
+#ndubcc-gate .gv.on{display:block}
+#ndubcc-gate .gfoot{text-align:center;margin-top:16px;font-size:9px;color:#1f2937;letter-spacing:1px}
+#ndubcc-gate .pend-ico{font-size:30px;text-align:center;display:block;margin-bottom:8px}
+#ndubcc-gate .pend-ttl{font-size:11px;font-weight:800;color:#f59e0b;text-align:center;margin-bottom:6px}
+#ndubcc-gate .pend-txt{font-size:10px;color:#6b7280;text-align:center;line-height:1.6;margin-bottom:12px}
+#ndubcc-gate .back-btn{background:none;border:none;color:#ea580c;font-family:inherit;font-size:10px;cursor:pointer;display:block;margin:0 auto;letter-spacing:.5px}
+#ndubcc-gate .back-btn:hover{text-decoration:underline}
+</style>
+<div class="gbg"></div>
+<div class="card">
+  <div class="logo">
+    <div class="logo-icon">🔐</div>
+    <div class="logo-title">NDUBCC CARDFORGE</div>
+    <div class="logo-sub">EXECUTIVE ACCESS PORTAL</div>
+  </div>
+  <div class="tabs">
+    <button class="tb on" id="gt-signin" onclick="gTab('signin')">SIGN IN</button>
+    <button class="tb" id="gt-register" onclick="gTab('register')">NEW USER</button>
+    <button class="tb" id="gt-passcode" onclick="gTab('passcode')">PASSCODE</button>
+  </div>
+  <div id="g-err" class="gerr"></div>
+  <div id="gv-signin" class="gv on">
+    <input id="g-email" class="gi" type="email" placeholder="Email address" autocomplete="email">
+    <input id="g-pass" class="gi" type="password" placeholder="Password" autocomplete="current-password">
+    <button class="gb" id="g-signin-btn" onclick="gSignIn()">LOG IN</button>
+  </div>
+  <div id="gv-register" class="gv">
+    <input id="g-rname" class="gi" type="text" placeholder="Full name">
+    <input id="g-remail" class="gi" type="email" placeholder="Email address">
+    <input id="g-rpass" class="gi" type="password" placeholder="Password (min 6 chars)" minlength="6">
+    <button class="gb" id="g-reg-btn" onclick="gRegister()">REQUEST ACCESS</button>
+  </div>
+  <div id="gv-passcode" class="gv">
+    <input id="g-pcode" class="gi" type="password" placeholder="Executive passcode" autocomplete="off">
+    <button class="gb" onclick="gPasscode()">UNLOCK SYSTEM</button>
+  </div>
+  <div id="gv-pending" class="gv">
+    <span class="pend-ico">⏳</span>
+    <div class="pend-ttl">PENDING APPROVAL</div>
+    <div class="pend-txt">Request submitted.<br>Ask the NDUBCC Admin to approve your account.</div>
+    <button class="back-btn" onclick="gTab('signin')">← Back to Sign In</button>
+  </div>
+  <div class="gfoot">🛡 SECURED BY SUPABASE CLOUD AUTH</div>
+</div>
+</div>
+
+<script>
+(function(){
+  var CODES=['ndubcc2026','admin123','NDUBCC','ndubcc'];
+  var supa=null;
+  if(window.supabase){
+    try{supa=window.supabase.createClient('https://yrsengpzucfgiolpocnm.supabase.co','sb_publishable_q2lC0k4OY4FhUiNga0r7_g_wNBVKBlO');}catch(e){}
+  }
+  if(localStorage.getItem('ndubcc_forge_auth')==='true'){
+    document.getElementById('ndubcc-gate').style.display='none';return;
+  }
+  function gErr(m){var e=document.getElementById('g-err');e.textContent='⚠ '+m;e.style.display='block';}
+  function gClearErr(){document.getElementById('g-err').style.display='none';}
+  function gAccess(){
+    localStorage.setItem('ndubcc_forge_auth','true');
+    var gate=document.getElementById('ndubcc-gate');
+    gate.style.transition='opacity .3s';
+    gate.style.opacity='0';
+    setTimeout(function(){gate.style.display='none';},300);
+  }
+  window.gTab=function(t){
+    ['signin','register','passcode','pending'].forEach(function(v){
+      document.getElementById('gv-'+v).classList.remove('on');
+      var tb=document.getElementById('gt-'+v);
+      if(tb)tb.classList.remove('on');
+    });
+    document.getElementById('gv-'+t).classList.add('on');
+    var tb=document.getElementById('gt-'+t);
+    if(tb)tb.classList.add('on');
+    gClearErr();
+  };
+  window.gPasscode=function(){
+    var v=document.getElementById('g-pcode').value;
+    if(CODES.indexOf(v.trim())!==-1){gAccess();}
+    else{gErr('Invalid passcode. Access denied.');}
+  };
+  window.gSignIn=async function(){
+    var btn=document.getElementById('g-signin-btn');
+    btn.disabled=true;btn.textContent='SIGNING IN...';
+    gClearErr();
+    if(!supa){gErr('No cloud. Use PASSCODE tab.');btn.disabled=false;btn.textContent='LOG IN';return;}
+    try{
+      var r=await supa.auth.signInWithPassword({email:document.getElementById('g-email').value,password:document.getElementById('g-pass').value});
+      if(r.error){gErr(r.error.message);btn.disabled=false;btn.textContent='LOG IN';return;}
+      var pr=await supa.from('user_profiles').select('*').eq('id',r.data.user.id).single();
+      if(pr.data&&pr.data.status!=='approved'&&pr.data.role!=='admin'){window.gTab('pending');btn.disabled=false;btn.textContent='LOG IN';return;}
+      gAccess();
+    }catch(e){gErr(e.message||'Login failed.');btn.disabled=false;btn.textContent='LOG IN';}
+  };
+  window.gRegister=async function(){
+    var btn=document.getElementById('g-reg-btn');
+    btn.disabled=true;btn.textContent='REGISTERING...';
+    gClearErr();
+    if(!supa){gErr('No cloud connection.');btn.disabled=false;btn.textContent='REQUEST ACCESS';return;}
+    try{
+      var r=await supa.auth.signUp({email:document.getElementById('g-remail').value,password:document.getElementById('g-rpass').value,options:{data:{full_name:document.getElementById('g-rname').value}}});
+      if(r.error){gErr(r.error.message);btn.disabled=false;btn.textContent='REQUEST ACCESS';return;}
+      if(r.data.user){
+        await supa.from('user_profiles').upsert([{id:r.data.user.id,email:document.getElementById('g-remail').value,full_name:document.getElementById('g-rname').value,role:'executive',status:'pending'}]);
+        window.gTab('pending');
+      }
+      btn.disabled=false;btn.textContent='REQUEST ACCESS';
+    }catch(e){gErr(e.message||'Failed.');btn.disabled=false;btn.textContent='REQUEST ACCESS';}
+  };
+})();
+</script>
+
     <div id="app" class="flex flex-col lg:flex-row min-h-screen relative" v-cloak>
         <!-- Sidebar Navigation & Calibration Controls -->
         <aside class="w-full lg:w-[400px] bg-cyber-panel border-r border-slate-800/80 flex flex-col z-10 shadow-2xl shrink-0">
@@ -766,67 +900,6 @@
         </div>
     </div>
 
-    <!-- ═══ SECURITY GATE ═══ -->
-    <div v-if="!isAuthenticated" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(6,9,18,0.97);backdrop-filter:blur(20px)">
-        <div style="background:#0f1424;border:1px solid rgba(234,88,12,0.25);box-shadow:0 0 60px rgba(234,88,12,0.08)" class="w-full max-w-sm rounded-2xl p-7 relative overflow-hidden">
-            <div style="position:absolute;top:-40px;right:-40px;width:120px;height:120px;background:radial-gradient(circle,rgba(234,88,12,0.12),transparent);border-radius:50%;pointer-events:none"></div>
-
-            <!-- Logo + Title -->
-            <div class="text-center mb-6">
-                <div style="width:48px;height:48px;background:linear-gradient(135deg,rgba(234,88,12,0.2),rgba(251,146,60,0.1));border:1px solid rgba(234,88,12,0.3);border-radius:14px" class="flex items-center justify-center mx-auto mb-3 text-xl">🔐</div>
-                <div class="text-sm font-black text-white font-mono tracking-widest">NDUBCC CARDFORGE</div>
-                <div class="text-[11px] text-slate-500 font-mono mt-0.5">Executive Access Portal</div>
-            </div>
-
-            <!-- Tabs -->
-            <div class="flex bg-[#080c16] p-0.5 rounded-lg mb-5" style="border:1px solid rgba(255,255,255,0.05)">
-                <button @click="authView='signin'" :style="authView==='signin' ? 'background:#ea580c;color:#fff;box-shadow:0 2px 12px rgba(234,88,12,0.3)' : 'color:#64748b'" class="flex-1 py-1.5 rounded-md text-[11px] font-bold font-mono transition-all">SIGN IN</button>
-                <button @click="authView='register'" :style="authView==='register' ? 'background:#ea580c;color:#fff;box-shadow:0 2px 12px rgba(234,88,12,0.3)' : 'color:#64748b'" class="flex-1 py-1.5 rounded-md text-[11px] font-bold font-mono transition-all">NEW USER</button>
-                <button @click="authView='passcode'" :style="authView==='passcode' ? 'background:#ea580c;color:#fff;box-shadow:0 2px 12px rgba(234,88,12,0.3)' : 'color:#64748b'" class="flex-1 py-1.5 rounded-md text-[11px] font-bold font-mono transition-all">PASSCODE</button>
-            </div>
-
-            <!-- Pending View -->
-            <div v-show="authView==='pending'" class="text-center py-4 space-y-3">
-                <div class="text-3xl">⏳</div>
-                <div class="text-sm font-bold text-amber-400 font-mono">Pending Admin Approval</div>
-                <div class="text-[11px] text-slate-400 leading-relaxed">Your request was submitted. Ask the NDUBCC Admin to approve your account.</div>
-                <button @click="authView='signin'" class="text-xs text-orange-400 hover:underline font-mono">← Back to Sign In</button>
-            </div>
-
-            <!-- Sign In -->
-            <form v-show="authView==='signin'" @submit.prevent="handleSignIn" class="space-y-3">
-                <input type="email" v-model="authForm.email" required placeholder="Email address" style="background:#080c16;border:1px solid rgba(255,255,255,0.08);border-radius:10px" class="w-full px-3 py-2.5 text-xs text-white font-mono outline-none focus:border-orange-500 transition-all block">
-                <input type="password" v-model="authForm.password" required placeholder="Password" style="background:#080c16;border:1px solid rgba(255,255,255,0.08);border-radius:10px" class="w-full px-3 py-2.5 text-xs text-white font-mono outline-none focus:border-orange-500 transition-all block">
-                <div v-if="loginError" class="text-[11px] text-red-400 font-mono text-center py-1">⚠ {{ loginError }}</div>
-                <button type="submit" :disabled="authLoading" style="background:linear-gradient(135deg,#ea580c,#d97706);border-radius:10px" class="w-full py-2.5 text-xs font-bold text-white font-mono tracking-wider disabled:opacity-50 transition-all">
-                    <span v-if="!authLoading">LOG IN TO CARDFORGE</span>
-                    <span v-else>AUTHENTICATING...</span>
-                </button>
-            </form>
-
-            <!-- Register -->
-            <form v-show="authView==='register'" @submit.prevent="handleRegister" class="space-y-2.5">
-                <input type="text" v-model="authForm.fullName" required placeholder="Full name" style="background:#080c16;border:1px solid rgba(255,255,255,0.08);border-radius:10px" class="w-full px-3 py-2.5 text-xs text-white font-mono outline-none focus:border-orange-500 transition-all block">
-                <input type="email" v-model="authForm.email" required placeholder="Email address" style="background:#080c16;border:1px solid rgba(255,255,255,0.08);border-radius:10px" class="w-full px-3 py-2.5 text-xs text-white font-mono outline-none focus:border-orange-500 transition-all block">
-                <input type="password" v-model="authForm.password" required minlength="6" placeholder="Password (min 6 chars)" style="background:#080c16;border:1px solid rgba(255,255,255,0.08);border-radius:10px" class="w-full px-3 py-2.5 text-xs text-white font-mono outline-none focus:border-orange-500 transition-all block">
-                <div v-if="loginError" class="text-[11px] text-red-400 font-mono text-center py-1">⚠ {{ loginError }}</div>
-                <button type="submit" :disabled="authLoading" style="background:linear-gradient(135deg,#ea580c,#d97706);border-radius:10px" class="w-full py-2.5 text-xs font-bold text-white font-mono tracking-wider disabled:opacity-50 transition-all">
-                    <span v-if="!authLoading">REQUEST EXECUTIVE ACCESS</span>
-                    <span v-else>REGISTERING...</span>
-                </button>
-            </form>
-
-            <!-- Passcode -->
-            <form v-show="authView==='passcode'" @submit.prevent="verifyPasscode" class="space-y-3">
-                <input type="password" v-model="inputPasscode" placeholder="Executive passcode" style="background:#080c16;border:1px solid rgba(255,255,255,0.08);border-radius:10px" class="w-full px-3 py-2.5 text-xs text-white font-mono outline-none focus:border-orange-500 transition-all block">
-                <div v-if="loginError" class="text-[11px] text-red-400 font-mono text-center py-1">⚠ {{ loginError }}</div>
-                <button type="submit" style="background:linear-gradient(135deg,#ea580c,#d97706);border-radius:10px" class="w-full py-2.5 text-xs font-bold text-white font-mono tracking-wider transition-all">UNLOCK SYSTEM</button>
-            </form>
-
-            <div class="text-[10px] text-slate-600 text-center font-mono mt-5">🛡 Secured by Supabase Cloud Auth</div>
-        </div>
-    </div>
-
     <!-- Script Implementation -->
     <script>
         const { createApp } = Vue;
@@ -1004,10 +1077,9 @@
                     }
                 },
                 logout() {
-                    this.isAuthenticated = false;
                     localStorage.removeItem('ndubcc_forge_auth');
                     localStorage.removeItem('ndubcc_forge_user');
-                    this.currentUser = null;
+                    window.location.reload();
                 },
                 async handleSignIn() {
                     this.authLoading = true;
