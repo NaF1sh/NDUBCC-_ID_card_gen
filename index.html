@@ -151,21 +151,26 @@
             </div>
 
             <!-- Tabbed Controls -->
-            <div class="flex border-b border-slate-800 bg-[#090d19]/40 p-1.5 gap-1.5">
+            <div class="flex border-b border-slate-800 bg-[#090d19]/40 p-1.5 gap-1 shadow-inner">
                 <button @click="activeTab = 'members'" 
                         :class="activeTab === 'members' ? 'bg-orange-500/10 border border-orange-500/30 text-orange-400 font-bold shadow-[inset_0_0_8px_rgba(234,88,12,0.1)]' : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/20'"
-                        class="flex-1 py-2.5 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 border font-mono">
+                        class="flex-1 py-2 text-[11px] font-semibold rounded-lg transition-all flex items-center justify-center gap-1 border font-mono">
                     👥 MEMBERS
                 </button>
                 <button @click="activeTab = 'calibrate'" 
                         :class="activeTab === 'calibrate' ? 'bg-orange-500/10 border border-orange-500/30 text-orange-400 font-bold shadow-[inset_0_0_8px_rgba(234,88,12,0.1)]' : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/20'"
-                        class="flex-1 py-2.5 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 border font-mono">
+                        class="flex-1 py-2 text-[11px] font-semibold rounded-lg transition-all flex items-center justify-center gap-1 border font-mono">
                     ⚙️ CALIBRATE
                 </button>
                 <button @click="activeTab = 'print'" 
                         :class="activeTab === 'print' ? 'bg-orange-500/10 border border-orange-500/30 text-orange-400 font-bold shadow-[inset_0_0_8px_rgba(234,88,12,0.1)]' : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/20'"
-                        class="flex-1 py-2.5 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 border font-mono">
+                        class="flex-1 py-2 text-[11px] font-semibold rounded-lg transition-all flex items-center justify-center gap-1 border font-mono">
                     🖨️ PRINT
+                </button>
+                <button v-if="currentUser && (currentUser.role === 'admin' || isSuperAdmin)" @click="activeTab = 'permissions'; fetchUserProfiles()" 
+                        :class="activeTab === 'permissions' ? 'bg-orange-500/10 border border-orange-500/30 text-orange-400 font-bold shadow-[inset_0_0_8px_rgba(234,88,12,0.1)]' : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/20'"
+                        class="px-2 py-2 text-[11px] font-semibold rounded-lg transition-all flex items-center justify-center gap-1 border font-mono">
+                    🔐 USERS
                 </button>
             </div>
 
@@ -352,6 +357,42 @@
                                 class="w-full py-3 bg-green-600/20 hover:bg-green-600/30 text-green-400 border border-green-500/30 disabled:opacity-30 disabled:cursor-not-allowed rounded-lg font-bold text-center text-xs shadow-lg transition-all font-mono uppercase tracking-wider">
                             🖨️ COMPILE A4 PDF ({{ selectedMembersCount }} CARDS)
                         </button>
+                    </div>
+                </div>
+
+                <!-- PERMISSIONS TAB (ADMIN ONLY) -->
+                <div v-show="activeTab === 'permissions'" class="space-y-4">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-400 uppercase tracking-widest font-mono flex items-center justify-between">
+                            <span>User Access Controls</span>
+                            <button @click="fetchUserProfiles" class="text-[10px] text-orange-400 hover:underline">🔄 REFRESH</button>
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-1">Approve executive accounts before they can access member records.</p>
+                    </div>
+
+                    <div v-if="userProfiles.length === 0" class="p-6 text-center text-xs text-slate-500 font-mono bg-[#060912] rounded-xl border border-slate-800">
+                        No registered users found yet.
+                    </div>
+
+                    <div v-for="user in userProfiles" :key="user.id" class="bg-[#060912] p-4 rounded-xl border border-slate-800 space-y-2 text-xs font-mono">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-slate-200">{{ user.full_name || 'Executive User' }}</span>
+                            <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"
+                                  :class="user.status === 'approved' ? 'bg-green-500/20 text-green-400 border border-green-500/30' : 'bg-orange-500/20 text-orange-400 border border-orange-500/30'">
+                                {{ user.status === 'approved' ? 'APPROVED' : 'PENDING' }}
+                            </span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 truncate">{{ user.email }}</div>
+                        <div class="pt-2 flex items-center space-x-2">
+                            <button v-if="user.status !== 'approved'" @click="updateUserStatus(user.id, 'approved')"
+                                    class="flex-1 py-1.5 bg-green-600/20 hover:bg-green-600/30 text-green-400 border border-green-500/30 rounded font-bold text-center text-[10px]">
+                                ✅ APPROVE ACCESS
+                            </button>
+                            <button v-else @click="updateUserStatus(user.id, 'pending')"
+                                    class="flex-1 py-1.5 bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 rounded font-bold text-center text-[10px]">
+                                🚫 REVOKE ACCESS
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -725,36 +766,90 @@
         </div>
     </div>
 
-    <!-- Executive Security Access Gate Modal -->
+    <!-- Executive Security Access & Registration Modal -->
     <div v-if="!isAuthenticated" class="fixed inset-0 bg-[#060912]/95 backdrop-blur-md z-50 flex items-center justify-center p-4">
-        <div class="bg-[#0f1424] border border-orange-500/30 w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-6 relative overflow-hidden">
+        <div class="bg-[#0f1424] border border-orange-500/30 w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-5 relative overflow-hidden">
             <div class="absolute -right-10 -top-10 w-32 h-32 bg-orange-500/10 rounded-full blur-2xl pointer-events-none"></div>
             
-            <div class="text-center space-y-2">
-                <div class="w-14 h-14 bg-orange-500/10 border border-orange-500/30 rounded-2xl flex items-center justify-center mx-auto text-2xl">
+            <div class="text-center space-y-1">
+                <div class="w-12 h-12 bg-orange-500/10 border border-orange-500/30 rounded-2xl flex items-center justify-center mx-auto text-xl mb-2">
                     🔐
                 </div>
-                <h2 class="text-lg font-bold text-slate-100 font-mono tracking-wider uppercase">NDUBCC CardForge</h2>
+                <h2 class="text-base font-bold text-slate-100 font-mono tracking-wider uppercase">NDUBCC CardForge</h2>
                 <p class="text-xs text-slate-400">Executive Access Security Gate</p>
             </div>
 
-            <form @submit.prevent="verifyPasscode" class="space-y-4">
-                <div>
-                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono tracking-wider mb-1.5">Executive Passcode</label>
-                    <input type="password" v-model="inputPasscode" placeholder="Enter Executive Passcode..." class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-3 text-sm text-slate-100 font-mono outline-none transition-all">
-                </div>
+            <!-- Mode Selector -->
+            <div class="flex border-b border-slate-800 bg-[#080c16] p-1 rounded-lg gap-1 text-[10px] font-mono font-bold">
+                <button @click="authTab = 'signin'" :class="authTab === 'signin' ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30' : 'text-slate-400 hover:text-slate-200'" class="flex-1 py-1.5 rounded transition-all">SIGN IN</button>
+                <button @click="authTab = 'register'" :class="authTab === 'register' ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30' : 'text-slate-400 hover:text-slate-200'" class="flex-1 py-1.5 rounded transition-all">NEW USER</button>
+                <button @click="authTab = 'passcode'" :class="authTab === 'passcode' ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30' : 'text-slate-400 hover:text-slate-200'" class="flex-1 py-1.5 rounded transition-all">PASSCODE</button>
+            </div>
 
-                <div v-if="loginError" class="p-2.5 bg-red-500/10 border border-red-500/30 rounded-lg text-xs text-red-400 text-center font-mono">
+            <!-- Pending Status Alert -->
+            <div v-if="pendingApprovalMsg" class="p-4 bg-orange-500/10 border border-orange-500/30 rounded-xl space-y-2 text-xs font-mono text-center">
+                <div class="text-base">⏳</div>
+                <div class="font-bold text-orange-400">Access Pending Admin Approval</div>
+                <div class="text-[11px] text-slate-300">Your account request has been submitted. Please ask the NDUBCC Admin to approve your user permissions.</div>
+                <button @click="pendingApprovalMsg = false; authTab = 'signin'" class="text-[10px] text-slate-400 hover:underline pt-1">Back to Login</button>
+            </div>
+
+            <!-- SIGN IN FORM -->
+            <form v-else-if="authTab === 'signin'" @submit.prevent="handleSignIn" class="space-y-3">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono mb-1">Email Address</label>
+                    <input type="email" v-model="authForm.email" required placeholder="admin@ndub.edu.bd" class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-2.5 text-xs text-slate-100 font-mono outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono mb-1">Password</label>
+                    <input type="password" v-model="authForm.password" required placeholder="••••••••" class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-2.5 text-xs text-slate-100 font-mono outline-none">
+                </div>
+                <div v-if="loginError" class="p-2 bg-red-500/10 border border-red-500/30 rounded text-xs text-red-400 text-center font-mono">
                     {{ loginError }}
                 </div>
+                <button type="submit" :disabled="authLoading" class="w-full py-2.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-xs font-mono uppercase tracking-wider transition-all disabled:opacity-50">
+                    {{ authLoading ? 'AUTHENTICATING...' : 'LOG IN' }}
+                </button>
+            </form>
 
-                <button type="submit" class="w-full py-3 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-xs font-mono uppercase tracking-wider shadow-lg shadow-orange-500/20 transition-all">
+            <!-- REGISTER ACCOUNT FORM -->
+            <form v-else-if="authTab === 'register'" @submit.prevent="handleRegister" class="space-y-3">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono mb-1">Full Name</label>
+                    <input type="text" v-model="authForm.fullName" required placeholder="Executive Name" class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-2.5 text-xs text-slate-100 font-mono outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono mb-1">Email Address</label>
+                    <input type="email" v-model="authForm.email" required placeholder="executive@ndub.edu.bd" class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-2.5 text-xs text-slate-100 font-mono outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono mb-1">Password</label>
+                    <input type="password" v-model="authForm.password" required minlength="6" placeholder="At least 6 characters" class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-2.5 text-xs text-slate-100 font-mono outline-none">
+                </div>
+                <div v-if="loginError" class="p-2 bg-red-500/10 border border-red-500/30 rounded text-xs text-red-400 text-center font-mono">
+                    {{ loginError }}
+                </div>
+                <button type="submit" :disabled="authLoading" class="w-full py-2.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-xs font-mono uppercase tracking-wider transition-all disabled:opacity-50">
+                    {{ authLoading ? 'REGISTERING...' : 'REQUEST EXECUTIVE ACCESS' }}
+                </button>
+            </form>
+
+            <!-- EXECUTIVE PASSCODE FORM -->
+            <form v-else-if="authTab === 'passcode'" @submit.prevent="verifyPasscode" class="space-y-3">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono mb-1">Executive Passcode</label>
+                    <input type="password" v-model="inputPasscode" placeholder="Enter Executive Passcode..." class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-2.5 text-xs text-slate-100 font-mono outline-none">
+                </div>
+                <div v-if="loginError" class="p-2 bg-red-500/10 border border-red-500/30 rounded text-xs text-red-400 text-center font-mono">
+                    {{ loginError }}
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-xs font-mono uppercase tracking-wider transition-all">
                     UNLOCK EXECUTIVE SYSTEM
                 </button>
             </form>
 
-            <div class="text-[10px] text-slate-500 text-center font-mono border-t border-slate-800 pt-3">
-                ☁️ Supabase Cloud Security Protection Active
+            <div class="text-[10px] text-slate-500 text-center font-mono border-t border-slate-800 pt-2">
+                ☁️ Supabase Auth & Role Permissions Active
             </div>
         </div>
     </div>
@@ -777,6 +872,18 @@
                     inputPasscode: '',
                     loginError: '',
                     cloudConnected: false,
+
+                    authTab: 'signin',
+                    authForm: {
+                        email: '',
+                        password: '',
+                        fullName: ''
+                    },
+                    authLoading: false,
+                    pendingApprovalMsg: false,
+                    currentUser: JSON.parse(localStorage.getItem('ndubcc_forge_user') || 'null'),
+                    userProfiles: [],
+                    isSuperAdmin: true,
 
                     activeTab: 'members',
                     previewScale: 9,
@@ -927,6 +1034,109 @@
                 logout() {
                     this.isAuthenticated = false;
                     localStorage.removeItem('ndubcc_forge_auth');
+                    localStorage.removeItem('ndubcc_forge_user');
+                    this.currentUser = null;
+                },
+                async handleSignIn() {
+                    this.authLoading = true;
+                    this.loginError = '';
+                    try {
+                        if (!supabaseClient) {
+                            this.loginError = 'Supabase client not initialized.';
+                            return;
+                        }
+                        const { data, error } = await supabaseClient.auth.signInWithPassword({
+                            email: this.authForm.email,
+                            password: this.authForm.password
+                        });
+
+                        if (error) {
+                            this.loginError = error.message;
+                            return;
+                        }
+
+                        const user = data.user;
+                        const { data: profile } = await supabaseClient.from('user_profiles').select('*').eq('id', user.id).single();
+
+                        if (profile) {
+                            if (profile.status !== 'approved' && profile.role !== 'admin') {
+                                this.pendingApprovalMsg = true;
+                                await supabaseClient.auth.signOut();
+                                return;
+                            }
+                            this.currentUser = profile;
+                        } else {
+                            this.currentUser = { id: user.id, email: user.email, role: 'admin', status: 'approved' };
+                        }
+
+                        localStorage.setItem('ndubcc_forge_user', JSON.stringify(this.currentUser));
+                        localStorage.setItem('ndubcc_forge_auth', 'true');
+                        this.isAuthenticated = true;
+                        this.fetchCloudMembers();
+                    } catch (e) {
+                        this.loginError = e.message || 'Login failed.';
+                    } finally {
+                        this.authLoading = false;
+                    }
+                },
+
+                async handleRegister() {
+                    this.authLoading = true;
+                    this.loginError = '';
+                    try {
+                        if (!supabaseClient) {
+                            this.loginError = 'Supabase client not initialized.';
+                            return;
+                        }
+                        const { data, error } = await supabaseClient.auth.signUp({
+                            email: this.authForm.email,
+                            password: this.authForm.password,
+                            options: {
+                                data: { full_name: this.authForm.fullName }
+                            }
+                        });
+
+                        if (error) {
+                            this.loginError = error.message;
+                            return;
+                        }
+
+                        if (data.user) {
+                            await supabaseClient.from('user_profiles').upsert([{
+                                id: data.user.id,
+                                email: this.authForm.email,
+                                full_name: this.authForm.fullName,
+                                role: 'executive',
+                                status: 'pending'
+                            }]);
+
+                            this.pendingApprovalMsg = true;
+                        }
+                    } catch (e) {
+                        this.loginError = e.message || 'Registration failed.';
+                    } finally {
+                        this.authLoading = false;
+                    }
+                },
+
+                async fetchUserProfiles() {
+                    if (!supabaseClient) return;
+                    try {
+                        const { data, error } = await supabaseClient.from('user_profiles').select('*').order('created_at', { ascending: false });
+                        if (!error && data) {
+                            this.userProfiles = data;
+                        }
+                    } catch(e) {}
+                },
+
+                async updateUserStatus(userId, status) {
+                    if (!supabaseClient) return;
+                    try {
+                        const { error } = await supabaseClient.from('user_profiles').update({ status }).eq('id', userId);
+                        if (!error) {
+                            this.fetchUserProfiles();
+                        }
+                    } catch(e) {}
                 },
                 async fetchCloudMembers() {
                     if (!supabaseClient) return;
