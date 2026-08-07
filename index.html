@@ -766,90 +766,137 @@
         </div>
     </div>
 
-    <!-- Executive Security Access & Registration Modal -->
-    <div v-if="!isAuthenticated" class="fixed inset-0 bg-[#060912]/95 backdrop-blur-md z-50 flex items-center justify-center p-4">
-        <div class="bg-[#0f1424] border border-orange-500/30 w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-5 relative overflow-hidden">
-            <div class="absolute -right-10 -top-10 w-32 h-32 bg-orange-500/10 rounded-full blur-2xl pointer-events-none"></div>
+    <!-- Executive Security Access & Registration Portal -->
+    <div v-if="!isAuthenticated" class="fixed inset-0 bg-[#060912]/95 backdrop-blur-xl z-50 flex items-center justify-center p-4">
+        <div class="bg-[#0f1424] border border-orange-500/30 w-full max-w-md p-6 rounded-2xl shadow-2xl shadow-orange-500/10 relative overflow-hidden space-y-5">
+            <!-- Background Accent Glow -->
+            <div class="absolute -right-12 -top-12 w-40 h-40 bg-orange-500/15 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -left-12 -bottom-12 w-40 h-40 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
             
-            <div class="text-center space-y-1">
-                <div class="w-12 h-12 bg-orange-500/10 border border-orange-500/30 rounded-2xl flex items-center justify-center mx-auto text-xl mb-2">
+            <!-- Branding Header -->
+            <div class="text-center space-y-1.5 relative">
+                <div class="w-14 h-14 bg-gradient-to-br from-orange-500/20 to-amber-500/10 border border-orange-500/30 rounded-2xl flex items-center justify-center mx-auto text-2xl shadow-lg shadow-orange-500/10">
                     🔐
                 </div>
-                <h2 class="text-base font-bold text-slate-100 font-mono tracking-wider uppercase">NDUBCC CardForge</h2>
-                <p class="text-xs text-slate-400">Executive Access Security Gate</p>
+                <h2 class="text-lg font-extrabold text-slate-100 font-mono tracking-wider">NDUBCC CARDFORGE</h2>
+                <p class="text-xs text-slate-400 font-mono">Executive Security Authentication Portal</p>
             </div>
 
-            <!-- Mode Selector -->
-            <div class="flex border-b border-slate-800 bg-[#080c16] p-1 rounded-lg gap-1 text-[10px] font-mono font-bold">
-                <button @click="authTab = 'signin'" :class="authTab === 'signin' ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30' : 'text-slate-400 hover:text-slate-200'" class="flex-1 py-1.5 rounded transition-all">SIGN IN</button>
-                <button @click="authTab = 'register'" :class="authTab === 'register' ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30' : 'text-slate-400 hover:text-slate-200'" class="flex-1 py-1.5 rounded transition-all">NEW USER</button>
-                <button @click="authTab = 'passcode'" :class="authTab === 'passcode' ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30' : 'text-slate-400 hover:text-slate-200'" class="flex-1 py-1.5 rounded transition-all">PASSCODE</button>
+            <!-- Segmented Mode Control Tabs -->
+            <div class="grid grid-cols-3 bg-[#080c16] p-1 rounded-xl border border-slate-800 gap-1 text-xs font-mono font-bold">
+                <button @click="pendingApprovalMsg = false; authTab = 'signin'" 
+                        :class="authTab === 'signin' && !pendingApprovalMsg ? 'bg-orange-600 text-white shadow-md shadow-orange-600/30' : 'text-slate-400 hover:text-slate-200'" 
+                        class="py-2 rounded-lg transition-all text-center">
+                    SIGN IN
+                </button>
+                <button @click="pendingApprovalMsg = false; authTab = 'register'" 
+                        :class="authTab === 'register' && !pendingApprovalMsg ? 'bg-orange-600 text-white shadow-md shadow-orange-600/30' : 'text-slate-400 hover:text-slate-200'" 
+                        class="py-2 rounded-lg transition-all text-center">
+                    NEW USER
+                </button>
+                <button @click="pendingApprovalMsg = false; authTab = 'passcode'" 
+                        :class="authTab === 'passcode' && !pendingApprovalMsg ? 'bg-orange-600 text-white shadow-md shadow-orange-600/30' : 'text-slate-400 hover:text-slate-200'" 
+                        class="py-2 rounded-lg transition-all text-center">
+                    PASSCODE
+                </button>
             </div>
 
-            <!-- Pending Status Alert -->
-            <div v-if="pendingApprovalMsg" class="p-4 bg-orange-500/10 border border-orange-500/30 rounded-xl space-y-2 text-xs font-mono text-center">
-                <div class="text-base">⏳</div>
-                <div class="font-bold text-orange-400">Access Pending Admin Approval</div>
-                <div class="text-[11px] text-slate-300">Your account request has been submitted. Please ask the NDUBCC Admin to approve your user permissions.</div>
-                <button @click="pendingApprovalMsg = false; authTab = 'signin'" class="text-[10px] text-slate-400 hover:underline pt-1">Back to Login</button>
+            <!-- Pending Status Alert View -->
+            <div v-show="pendingApprovalMsg" class="p-5 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-3 text-xs font-mono text-center relative">
+                <div class="w-10 h-10 bg-amber-500/20 border border-amber-500/40 rounded-full flex items-center justify-center mx-auto text-lg text-amber-400 animate-pulse">
+                    ⏳
+                </div>
+                <div class="font-bold text-amber-400 text-sm">Access Request Pending Approval</div>
+                <p class="text-slate-300 text-[11px] leading-relaxed">
+                    Your executive registration has been submitted. Please notify the NDUBCC Admin to approve your account access.
+                </p>
+                <button @click="pendingApprovalMsg = false; authTab = 'signin'" 
+                        class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold font-mono transition-all">
+                    RETURN TO SIGN IN
+                </button>
             </div>
 
             <!-- SIGN IN FORM -->
-            <form v-else-if="authTab === 'signin'" @submit.prevent="handleSignIn" class="space-y-3">
-                <div>
-                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono mb-1">Email Address</label>
-                    <input type="email" v-model="authForm.email" required placeholder="admin@ndub.edu.bd" class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-2.5 text-xs text-slate-100 font-mono outline-none">
+            <form v-show="!pendingApprovalMsg && authTab === 'signin'" @submit.prevent="handleSignIn" class="space-y-4">
+                <div class="space-y-1.5">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono tracking-wider">Email Address</label>
+                    <div class="relative">
+                        <input type="email" v-model="authForm.email" required placeholder="admin@ndub.edu.bd" 
+                               class="w-full bg-[#080c16] border border-slate-800 focus:border-orange-500 focus:ring-1 focus:ring-orange-500/50 rounded-xl p-3 text-xs text-slate-100 font-mono outline-none transition-all">
+                    </div>
                 </div>
-                <div>
-                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono mb-1">Password</label>
-                    <input type="password" v-model="authForm.password" required placeholder="••••••••" class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-2.5 text-xs text-slate-100 font-mono outline-none">
+
+                <div class="space-y-1.5">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono tracking-wider">Password</label>
+                    <div class="relative">
+                        <input type="password" v-model="authForm.password" required placeholder="••••••••" 
+                               class="w-full bg-[#080c16] border border-slate-800 focus:border-orange-500 focus:ring-1 focus:ring-orange-500/50 rounded-xl p-3 text-xs text-slate-100 font-mono outline-none transition-all">
+                    </div>
                 </div>
-                <div v-if="loginError" class="p-2 bg-red-500/10 border border-red-500/30 rounded text-xs text-red-400 text-center font-mono">
-                    {{ loginError }}
+
+                <div v-if="loginError" class="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-400 text-center font-mono">
+                    ⚠️ {{ loginError }}
                 </div>
-                <button type="submit" :disabled="authLoading" class="w-full py-2.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-xs font-mono uppercase tracking-wider transition-all disabled:opacity-50">
-                    {{ authLoading ? 'AUTHENTICATING...' : 'LOG IN' }}
+
+                <button type="submit" :disabled="authLoading" 
+                        class="w-full py-3.5 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-bold rounded-xl text-xs font-mono uppercase tracking-wider shadow-lg shadow-orange-500/20 transition-all disabled:opacity-50 flex items-center justify-center space-x-2">
+                    <span v-if="authLoading" class="animate-spin text-sm">🔄</span>
+                    <span>{{ authLoading ? 'AUTHENTICATING...' : 'LOG IN TO CARDFORGE' }}</span>
                 </button>
             </form>
 
             <!-- REGISTER ACCOUNT FORM -->
-            <form v-else-if="authTab === 'register'" @submit.prevent="handleRegister" class="space-y-3">
-                <div>
-                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono mb-1">Full Name</label>
-                    <input type="text" v-model="authForm.fullName" required placeholder="Executive Name" class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-2.5 text-xs text-slate-100 font-mono outline-none">
+            <form v-show="!pendingApprovalMsg && authTab === 'register'" @submit.prevent="handleRegister" class="space-y-3.5">
+                <div class="space-y-1">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono tracking-wider">Full Name</label>
+                    <input type="text" v-model="authForm.fullName" required placeholder="Executive Full Name" 
+                           class="w-full bg-[#080c16] border border-slate-800 focus:border-orange-500 focus:ring-1 focus:ring-orange-500/50 rounded-xl p-2.5 text-xs text-slate-100 font-mono outline-none transition-all">
                 </div>
-                <div>
-                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono mb-1">Email Address</label>
-                    <input type="email" v-model="authForm.email" required placeholder="executive@ndub.edu.bd" class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-2.5 text-xs text-slate-100 font-mono outline-none">
+
+                <div class="space-y-1">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono tracking-wider">NDUB Email Address</label>
+                    <input type="email" v-model="authForm.email" required placeholder="executive@ndub.edu.bd" 
+                           class="w-full bg-[#080c16] border border-slate-800 focus:border-orange-500 focus:ring-1 focus:ring-orange-500/50 rounded-xl p-2.5 text-xs text-slate-100 font-mono outline-none transition-all">
                 </div>
-                <div>
-                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono mb-1">Password</label>
-                    <input type="password" v-model="authForm.password" required minlength="6" placeholder="At least 6 characters" class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-2.5 text-xs text-slate-100 font-mono outline-none">
+
+                <div class="space-y-1">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono tracking-wider">Password (Min 6 Characters)</label>
+                    <input type="password" v-model="authForm.password" required minlength="6" placeholder="••••••••" 
+                           class="w-full bg-[#080c16] border border-slate-800 focus:border-orange-500 focus:ring-1 focus:ring-orange-500/50 rounded-xl p-2.5 text-xs text-slate-100 font-mono outline-none transition-all">
                 </div>
-                <div v-if="loginError" class="p-2 bg-red-500/10 border border-red-500/30 rounded text-xs text-red-400 text-center font-mono">
-                    {{ loginError }}
+
+                <div v-if="loginError" class="p-2.5 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-400 text-center font-mono">
+                    ⚠️ {{ loginError }}
                 </div>
-                <button type="submit" :disabled="authLoading" class="w-full py-2.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-xs font-mono uppercase tracking-wider transition-all disabled:opacity-50">
-                    {{ authLoading ? 'REGISTERING...' : 'REQUEST EXECUTIVE ACCESS' }}
+
+                <button type="submit" :disabled="authLoading" 
+                        class="w-full py-3.5 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-bold rounded-xl text-xs font-mono uppercase tracking-wider shadow-lg shadow-orange-500/20 transition-all disabled:opacity-50 flex items-center justify-center space-x-2">
+                    <span v-if="authLoading" class="animate-spin text-sm">🔄</span>
+                    <span>{{ authLoading ? 'REGISTERING...' : 'REQUEST EXECUTIVE ACCESS' }}</span>
                 </button>
             </form>
 
             <!-- EXECUTIVE PASSCODE FORM -->
-            <form v-else-if="authTab === 'passcode'" @submit.prevent="verifyPasscode" class="space-y-3">
-                <div>
-                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono mb-1">Executive Passcode</label>
-                    <input type="password" v-model="inputPasscode" placeholder="Enter Executive Passcode..." class="w-full bg-[#080c16] border border-slate-700 focus:border-orange-500 rounded-lg p-2.5 text-xs text-slate-100 font-mono outline-none">
+            <form v-show="!pendingApprovalMsg && authTab === 'passcode'" @submit.prevent="verifyPasscode" class="space-y-4">
+                <div class="space-y-1.5">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase font-mono tracking-wider">Executive Passcode</label>
+                    <input type="password" v-model="inputPasscode" placeholder="Enter Executive Passcode..." 
+                           class="w-full bg-[#080c16] border border-slate-800 focus:border-orange-500 focus:ring-1 focus:ring-orange-500/50 rounded-xl p-3 text-xs text-slate-100 font-mono outline-none transition-all">
                 </div>
-                <div v-if="loginError" class="p-2 bg-red-500/10 border border-red-500/30 rounded text-xs text-red-400 text-center font-mono">
-                    {{ loginError }}
+
+                <div v-if="loginError" class="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-400 text-center font-mono">
+                    ⚠️ {{ loginError }}
                 </div>
-                <button type="submit" class="w-full py-2.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-xs font-mono uppercase tracking-wider transition-all">
-                    UNLOCK EXECUTIVE SYSTEM
+
+                <button type="submit" 
+                        class="w-full py-3.5 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-bold rounded-xl text-xs font-mono uppercase tracking-wider shadow-lg shadow-orange-500/20 transition-all">
+                    UNLOCK SYSTEM WITH PASSCODE
                 </button>
             </form>
 
-            <div class="text-[10px] text-slate-500 text-center font-mono border-t border-slate-800 pt-2">
-                ☁️ Supabase Auth & Role Permissions Active
+            <div class="text-[10px] text-slate-500 text-center font-mono border-t border-slate-800/80 pt-3 flex items-center justify-center space-x-1.5">
+                <span>🛡️</span>
+                <span>Enterprise Supabase Cloud Authentication & RLS Protection</span>
             </div>
         </div>
     </div>
